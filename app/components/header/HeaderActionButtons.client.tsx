@@ -1,24 +1,31 @@
 import { useStore } from '@nanostores/react';
 import { workbenchStore, type WorkbenchViewType } from '~/lib/stores/workbench';
-import { DeployButton } from '~/components/deploy/DeployButton';
-import { Slider, type SliderOptions } from '~/components/ui/Slider';
+import { PublishButton } from '~/components/workbench/PublishButton';
+import { AnimatedMenuSlider, type AnimatedMenuOptions } from '~/components/ui/AnimatedMenuSlider';
 
 interface HeaderActionButtonsProps {
   chatStarted: boolean;
 }
 
-const sliderOptions: SliderOptions<WorkbenchViewType> = {
+const sliderOptions: AnimatedMenuOptions<WorkbenchViewType> = {
   left: {
+    value: 'terminal',
+    text: 'Terminal',
+    icon: 'i-ph:terminal-window',
+  },
+  middle: {
     value: 'code',
     text: 'Code',
+    icon: 'i-ph:code',
   },
   right: {
     value: 'preview',
     text: 'Preview',
+    icon: 'i-ph:browser',
   },
 };
 
-export function HeaderActionButtons({ chatStarted: _chatStarted }: HeaderActionButtonsProps) {
+export function HeaderActionButtons({ chatStarted }: HeaderActionButtonsProps) {
   const selectedView = useStore(workbenchStore.currentView);
   const showWorkbench = useStore(workbenchStore.showWorkbench);
 
@@ -26,17 +33,24 @@ export function HeaderActionButtons({ chatStarted: _chatStarted }: HeaderActionB
     workbenchStore.currentView.set(view);
   };
 
-  // Only show buttons when workbench is visible
-  if (!showWorkbench) {
+  // Debug logging to track button visibility - using explicit string concatenation
+  console.log('[HeaderActionButtons] chatStarted:', chatStarted, 'showWorkbench:', showWorkbench, 'willRender:', chatStarted && showWorkbench);
+
+  // Only show buttons when chat has started AND workbench is visible
+  if (!chatStarted || !showWorkbench) {
+    console.log('[HeaderActionButtons] NOT RENDERING - returning null');
     return null;
   }
 
+  console.log('[HeaderActionButtons] RENDERING BUTTONS!');
+
   return (
     <div className="flex items-center gap-2">
-      {/* Code/Preview Slider */}
-      <Slider selected={selectedView} options={sliderOptions} setSelected={setSelectedView} />
-      {/* Deploy Button */}
-      <DeployButton />
+      {/* Animated Menu Slider */}
+      <AnimatedMenuSlider selected={selectedView} options={sliderOptions} setSelected={setSelectedView} />
+      {/* Publish Button */}
+      <PublishButton />
     </div>
   );
 }
+

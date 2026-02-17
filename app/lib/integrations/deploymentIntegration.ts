@@ -23,7 +23,6 @@ export function initializeDeployment(projectId: string) {
   try {
     const versionId = deploymentStore.initializeDeployment(projectId);
     deploymentInitialized = true;
-    logger.info('Deployment initialized', { projectId, versionId });
     return versionId;
   } catch (error) {
     logger.error('Failed to initialize deployment', error);
@@ -56,10 +55,7 @@ export async function createInitialDeployment(
         };
       });
 
-    logger.info('Creating initial deployment', { fileCount: deploymentFiles.length });
-    
     const version = await deploymentStore.createVersion(deploymentFiles, dependencies);
-    logger.info('Initial deployment created', { versionId: version.id, url: version.url });
     
     return version;
   } catch (error: any) {
@@ -125,9 +121,7 @@ export async function flushFileUpdates() {
   }
 
   try {
-    logger.info('Flushing file updates to deployment', { fileCount: filesToUpdate.length });
     await deploymentStore.updateVersion(filesToUpdate);
-    logger.info('File updates deployed successfully');
   } catch (error: any) {
     // Silently skip if deployment service is not configured
     if (error?.message?.includes('not configured') || error?.message?.includes('Unauthorized')) {
@@ -167,7 +161,6 @@ export function resetDeployment() {
     updateTimeout = null;
   }
   deploymentStore.disconnect();
-  logger.info('Deployment state reset');
 }
 
 /**

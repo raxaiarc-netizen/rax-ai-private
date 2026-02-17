@@ -1,338 +1,272 @@
 /**
- * Credit service for managing user credits and transactions
+ * Credit Service - Supabase
+ * Manages user credits (daily and purchased)
  */
-import type { D1Database, Credit, CreditBalance, CreditUsage, WhopTransaction } from './types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export interface CreditBalance {
+  id: string;
+  user_id: string;
+  daily_credits: number;
+  purchased_credits: number;
+  daily_reset_at: string;
+  period_start_total: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditUsage {
+  id: string;
+  user_id: string;
+  credits_deducted: number;
+  credit_type: 'daily' | 'purchased';
+  action_type: string;
+  metadata: Record<string, any>;
+  created_at: string;
+}
 
 export class CreditService {
-  constructor(private db: D1Database) {}
+  constructor(private supabase: SupabaseClient) {}
 
   /**
-   * Get user's current credit balance
-   * OPTIMIZED: Single query with conditional aggregation instead of 2 separate queries
+   * Get credit balance for user
    */
-  async getCreditBalance(userId: string): Promise<CreditBalance> {
-    // Single optimized query combining both credit types
-    const result = await this.db
-      .prepare(
-        `SELECT 
-          MAX(CASE WHEN credit_type = 'daily' THEN amount ELSE 0 END) as daily_amount,
-          MAX(CASE WHEN credit_type = 'daily' THEN reset_date ELSE NULL END) as reset_date,
-          COALESCE(SUM(CASE WHEN credit_type = 'purchased' THEN amount ELSE 0 END), 0) as purchased_total
-         FROM credits 
-         WHERE user_id = ?`,
-      )
-      .bind(userId)
-      .first<{ daily_amount: number; reset_date: number | null; purchased_total: number }>();
+  async getCreditBalance(userId: string): Promise<CreditBalance | null> {
+    const { data, error } = await this.supabase
+      .from('credits')
+      .select('*')
+      .eq('user_id', userId)
+      .single();
 
-    const dailyCredits = result?.daily_amount || 0;
-    const dailyResetDate = result?.reset_date || null;
-    const purchasedCredits = result?.purchased_total || 0;
+    if (error) {
+      console.error('Error fetching credit balance:', error);
+      return null;
+    }
 
-    return {
-      daily_credits: dailyCredits,
-      daily_credits_reset_date: dailyResetDate,
-      purchased_credits: purchasedCredits,
-      total_credits: dailyCredits + purchasedCredits,
-    };
+    return data;
   }
 
   /**
-   * Check if user has enough credits
+   * Check if user has sufficient credits
    */
   async hasCredits(userId: string, amount: number = 1): Promise<boolean> {
     const balance = await this.getCreditBalance(userId);
-    return balance.total_credits >= amount;
+    if (!balance) return false;
+
+    const total = balance.daily_credits + balance.purchased_credits;
+    return total >= amount;
   }
 
   /**
-   * Deduct credits from user account
-   * Priority: purchased credits first, then daily credits
+   * Deduct credits from user balance (OPTIMIZED - single DB call)
    */
-  async deductCredits(userId: string, amount: number, actionType: string, metadata?: any): Promise<boolean> {
-    const balance = await this.getCreditBalance(userId);
+  async deductCredits(
+    userId: string,
+    amount: number,
+    actionType: string,
+    metadata?: Record<string, any>,
+  ): Promise<boolean> {
+    try {
+      // Use optimized database function for atomic operation
+      const { data, error } = await this.supabase.rpc('check_and_deduct_credits', {
+        p_user_id: userId,
+        p_amount: amount,
+        p_action_type: actionType,
+        p_metadata: metadata || {},
+      });
 
-    if (balance.total_credits < amount) {
+      if (error) {
+        console.error('[CreditService] Error calling check_and_deduct_credits:', error);
+        
+        // Fallback to old method if function doesn't exist
+        return await this.deductCreditsLegacy(userId, amount, actionType, metadata);
+      }
+
+      const result = data as any;
+      
+      if (!result.success) {
+        console.warn(`[CreditService] Credit deduction failed: ${result.error} - ${result.message}`);
+        return false;
+      }
+
+      console.log(`[CreditService] Successfully deducted ${amount} credits. Remaining: ${result.total_remaining}`);
+      return true;
+    } catch (err) {
+      console.error('[CreditService] Exception during credit deduction:', err);
+      // Fallback to legacy method
+      return await this.deductCreditsLegacy(userId, amount, actionType, metadata);
+    }
+  }
+
+  /**
+   * Legacy credit deduction (fallback)
+   */
+  private async deductCreditsLegacy(
+    userId: string,
+    amount: number,
+    actionType: string,
+    metadata?: Record<string, any>,
+  ): Promise<boolean> {
+    // Get current balance
+    const balance = await this.getCreditBalance(userId);
+    if (!balance) return false;
+
+    const totalCredits = balance.daily_credits + balance.purchased_credits;
+    if (totalCredits < amount) {
+      return false; // Insufficient credits
+    }
+
+    // Deduct from daily first, then purchased
+    let dailyDeduction = Math.min(balance.daily_credits, amount);
+    let purchasedDeduction = amount - dailyDeduction;
+
+    const newDailyCredits = balance.daily_credits - dailyDeduction;
+    const newPurchasedCredits = balance.purchased_credits - purchasedDeduction;
+
+    // Update credits
+    const { error: updateError } = await this.supabase
+      .from('credits')
+      .update({
+        daily_credits: newDailyCredits,
+        purchased_credits: newPurchasedCredits,
+      })
+      .eq('user_id', userId);
+
+    if (updateError) {
+      console.error('Error deducting credits:', updateError);
       return false;
     }
 
-    let remaining = amount;
-
-    // First, deduct from purchased credits
-    if (balance.purchased_credits > 0) {
-      const toDeduct = Math.min(remaining, balance.purchased_credits);
-
-      await this.db
-        .prepare(
-          `UPDATE credits 
-           SET amount = amount - ?, updated_at = ?
-           WHERE user_id = ? AND credit_type = 'purchased' AND amount > 0`,
-        )
-        .bind(toDeduct, Date.now(), userId)
-        .run();
-
-      // Log usage
-      await this.logCreditUsage(userId, toDeduct, 'purchased', actionType, metadata);
-
-      remaining -= toDeduct;
+    // Log usage
+    if (dailyDeduction > 0) {
+      await this.logUsage(userId, dailyDeduction, 'daily', actionType, metadata);
     }
-
-    // Then, deduct from daily credits if needed
-    if (remaining > 0 && balance.daily_credits > 0) {
-      await this.db
-        .prepare(
-          `UPDATE credits 
-           SET amount = amount - ?, updated_at = ?
-           WHERE user_id = ? AND credit_type = 'daily'`,
-        )
-        .bind(remaining, Date.now(), userId)
-        .run();
-
-      // Log usage
-      await this.logCreditUsage(userId, remaining, 'daily', actionType, metadata);
+    if (purchasedDeduction > 0) {
+      await this.logUsage(userId, purchasedDeduction, 'purchased', actionType, metadata);
     }
 
     return true;
   }
 
   /**
-   * Add purchased credits to user account
+   * Add purchased credits
    */
-  async addPurchasedCredits(userId: string, amount: number): Promise<void> {
-    const now = Date.now();
+  async addPurchasedCredits(userId: string, amount: number): Promise<boolean> {
+    const { error } = await this.supabase.rpc('add_purchased_credits', {
+      p_user_id: userId,
+      p_amount: amount,
+    });
 
-    // Check if user has existing purchased credits record
-    const existing = await this.db
-      .prepare(`SELECT id, amount FROM credits WHERE user_id = ? AND credit_type = 'purchased' LIMIT 1`)
-      .bind(userId)
-      .first<{ id: string; amount: number }>();
+    if (error) {
+      // Fallback to manual update if function doesn't exist
+      console.log('[CreditService] RPC function not available, using manual upsert');
+      
+      // Get current balance or set defaults
+      const balance = await this.getCreditBalance(userId);
+      const currentPurchased = balance?.purchased_credits || 0;
+      const currentDaily = balance?.daily_credits || 5;  // Default 5 daily credits
+      const currentPeriodStart = balance?.period_start_total || (currentDaily + currentPurchased);
+      const now = new Date();
+      const resetAt = balance?.daily_reset_at || new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
-    if (existing) {
-      // Update existing record
-      await this.db
-        .prepare(
-          `UPDATE credits 
-           SET amount = amount + ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .bind(amount, now, existing.id)
-        .run();
-    } else {
-      // Create new record
-      await this.db
-        .prepare(
-          `INSERT INTO credits (id, user_id, credit_type, amount, reset_date, created_at, updated_at)
-           VALUES (?, ?, 'purchased', ?, NULL, ?, ?)`,
-        )
-        .bind(crypto.randomUUID(), userId, amount, now, now)
-        .run();
+      const newPurchased = currentPurchased + amount;
+      const newTotal = currentDaily + newPurchased;
+
+      // UPSERT to create row if it doesn't exist
+      const { error: upsertError } = await this.supabase
+        .from('credits')
+        .upsert(
+          {
+            user_id: userId,
+            daily_credits: currentDaily,
+            purchased_credits: newPurchased,
+            period_start_total: newTotal, // Update period total when purchasing
+            daily_reset_at: resetAt,
+            updated_at: new Date().toISOString(),
+          },
+          {
+            onConflict: 'user_id',
+            ignoreDuplicates: false,
+          }
+        );
+
+      if (upsertError) {
+        console.error('[CreditService] Error adding purchased credits:', upsertError);
+        return false;
+      }
+
+      console.log(`[CreditService] Added ${amount} purchased credits to user ${userId}`);
     }
+
+    return true;
   }
 
   /**
-   * Reset daily credits to 5
-   */
-  async resetDailyCredits(userId: string): Promise<void> {
-    const now = Date.now();
-    const nextReset = this.getNextMidnightUTC();
-
-    await this.db
-      .prepare(
-        `UPDATE credits 
-         SET amount = 5, reset_date = ?, updated_at = ?
-         WHERE user_id = ? AND credit_type = 'daily'`,
-      )
-      .bind(nextReset, now, userId)
-      .run();
-  }
-
-  /**
-   * Check and reset daily credits if expired
+   * Check and reset daily credits if needed
    */
   async checkAndResetDailyCredits(userId: string): Promise<void> {
-    const daily = await this.db
-      .prepare(
-        `SELECT reset_date 
-         FROM credits 
-         WHERE user_id = ? AND credit_type = 'daily' 
-         LIMIT 1`,
-      )
-      .bind(userId)
-      .first<{ reset_date: number }>();
+    const balance = await this.getCreditBalance(userId);
+    if (!balance) return;
 
-    if (daily && daily.reset_date && daily.reset_date <= Date.now()) {
-      await this.resetDailyCredits(userId);
+    const now = new Date();
+    const resetAt = new Date(balance.daily_reset_at);
+
+    if (now >= resetAt) {
+      const newDailyCredits = 5; // Default daily allowance (resets daily - use it or lose it)
+      const newTotal = newDailyCredits + balance.purchased_credits;
+      
+      // Reset daily credits and update period start total
+      await this.supabase
+        .from('credits')
+        .update({
+          daily_credits: newDailyCredits,
+          daily_reset_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+          period_start_total: newTotal, // Track the new period's starting total
+        })
+        .eq('user_id', userId);
     }
   }
 
   /**
    * Log credit usage
    */
-  private async logCreditUsage(
+  private async logUsage(
     userId: string,
     creditsDeducted: number,
-    creditTypeUsed: 'purchased' | 'daily',
+    creditType: 'daily' | 'purchased',
     actionType: string,
-    metadata?: any,
+    metadata?: Record<string, any>,
   ): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO credit_usage (id, user_id, credits_deducted, credit_type_used, action_type, metadata, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        crypto.randomUUID(),
-        userId,
-        creditsDeducted,
-        creditTypeUsed,
-        actionType,
-        metadata ? JSON.stringify(metadata) : null,
-        Date.now(),
-      )
-      .run();
+    await this.supabase.from('credit_usage').insert({
+      user_id: userId,
+      credits_deducted: creditsDeducted,
+      credit_type: creditType,
+      action_type: actionType,
+      metadata: metadata || {},
+    });
   }
 
   /**
    * Get credit usage history
    */
-  async getCreditUsageHistory(userId: string, limit: number = 50): Promise<CreditUsage[]> {
-    const result = await this.db
-      .prepare(
-        `SELECT * FROM credit_usage 
-         WHERE user_id = ? 
-         ORDER BY created_at DESC 
-         LIMIT ?`,
-      )
-      .bind(userId, limit)
-      .all<CreditUsage>();
+  async getUsageHistory(
+    userId: string,
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<CreditUsage[]> {
+    const { data, error } = await this.supabase
+      .from('credit_usage')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
 
-    return result.results || [];
-  }
-
-  /**
-   * Create Whop transaction
-   */
-  async createWhopTransaction(data: {
-    user_id: string;
-    whop_payment_id: string;
-    whop_user_id?: string;
-    amount_cents: number;
-    credits_purchased: number;
-    metadata?: any;
-  }  ): Promise<WhopTransaction> {
-    const now = Date.now();
-    const transaction: WhopTransaction = {
-      id: crypto.randomUUID(),
-      user_id: data.user_id,
-      whop_payment_id: data.whop_payment_id,
-      whop_user_id: data.whop_user_id || null,
-      amount_cents: data.amount_cents,
-      credits_purchased: data.credits_purchased,
-      status: 'pending',
-      metadata: data.metadata ? JSON.stringify(data.metadata) : null,
-      created_at: now,
-      completed_at: null,
-    };
-
-    await this.db
-      .prepare(
-        `INSERT INTO whop_transactions (id, user_id, whop_payment_id, whop_user_id, amount_cents, credits_purchased, status, metadata, created_at, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        transaction.id,
-        transaction.user_id,
-        transaction.whop_payment_id,
-        transaction.whop_user_id,
-        transaction.amount_cents,
-        transaction.credits_purchased,
-        transaction.status,
-        transaction.metadata,
-        transaction.created_at,
-        transaction.completed_at,
-      )
-      .run();
-
-    return transaction;
-  }
-
-  /**
-   * Update Whop transaction status
-   */
-  async updateWhopTransactionStatus(
-    whopPaymentId: string,
-    status: 'completed' | 'failed',
-  ): Promise<WhopTransaction | null> {
-    const now = Date.now();
-
-    // Get the transaction
-    const transaction = await this.db
-      .prepare(`SELECT * FROM whop_transactions WHERE whop_payment_id = ? LIMIT 1`)
-      .bind(whopPaymentId)
-      .first<WhopTransaction>();
-
-    if (!transaction) {
-      return null;
+    if (error) {
+      console.error('Error fetching usage history:', error);
+      return [];
     }
 
-    // Update status
-    await this.db
-      .prepare(
-        `UPDATE whop_transactions 
-         SET status = ?, completed_at = ?
-         WHERE whop_payment_id = ?`,
-      )
-      .bind(status, now, whopPaymentId)
-      .run();
-
-    // If completed, add credits to user account
-    if (status === 'completed') {
-      await this.addPurchasedCredits(transaction.user_id, transaction.credits_purchased);
-    }
-
-    return {
-      ...transaction,
-      status,
-      completed_at: now,
-    };
-  }
-
-  /**
-   * Get Whop transaction by payment ID
-   */
-  async getWhopTransaction(whopPaymentId: string): Promise<WhopTransaction | null> {
-    const result = await this.db
-      .prepare(`SELECT * FROM whop_transactions WHERE whop_payment_id = ? LIMIT 1`)
-      .bind(whopPaymentId)
-      .first<WhopTransaction>();
-
-    return result || null;
-  }
-
-  /**
-   * Get user's transaction history
-   */
-  async getUserTransactions(userId: string, limit: number = 50): Promise<WhopTransaction[]> {
-    const result = await this.db
-      .prepare(
-        `SELECT * FROM whop_transactions 
-         WHERE user_id = ? 
-         ORDER BY created_at DESC 
-         LIMIT ?`,
-      )
-      .bind(userId, limit)
-      .all<WhopTransaction>();
-
-    return result.results || [];
-  }
-
-  /**
-   * Get next midnight UTC timestamp for daily credit reset
-   */
-  private getNextMidnightUTC(): number {
-    const now = new Date();
-    const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0));
-
-    return tomorrow.getTime();
+    return data || [];
   }
 }
 

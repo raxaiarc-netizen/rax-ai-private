@@ -1,10 +1,10 @@
-import type { WebContainer } from '@webcontainer/api';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { webcontainer as webcontainerPromise } from '~/lib/webcontainer';
 import git, { type GitAuth, type PromiseFsClient } from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
 import Cookies from 'js-cookie';
 import { toast } from 'react-toastify';
+import { getRuntime, hasRuntime } from '~/lib/runtime/factory';
+import type { RuntimeAdapter } from '~/lib/runtime/adapter';
 
 const lookupSavedPassword = (url: string) => {
   const domain = url.split('/')[2];
@@ -30,22 +30,24 @@ const saveGitAuth = (url: string, auth: GitAuth) => {
 
 export function useGit() {
   const [ready, setReady] = useState(false);
-  const [webcontainer, setWebcontainer] = useState<WebContainer>();
+  const [runtime, setRuntime] = useState<RuntimeAdapter>();
   const [fs, setFs] = useState<PromiseFsClient>();
   const fileData = useRef<Record<string, { data: any; encoding?: string }>>({});
+
   useEffect(() => {
-    webcontainerPromise.then((container) => {
+    if (hasRuntime()) {
+      const rt = getRuntime();
       fileData.current = {};
-      setWebcontainer(container);
-      setFs(getFs(container, fileData));
+      setRuntime(rt);
+      setFs(getFs(rt, fileData));
       setReady(true);
-    });
+    }
   }, []);
 
   const gitClone = useCallback(
     async (url: string, retryCount = 0) => {
-      if (!webcontainer || !fs || !ready) {
-        throw new Error('Webcontainer not initialized. Please try again later.');
+      if (!runtime || !fs || !ready) {
+        throw new Error('Runtime not initialized. Please try again later.');
       }
 
       fileData.current = {};
@@ -55,6 +57,15 @@ export function useGit() {
 
       if (url.includes('#')) {
         [baseUrl, branch] = url.split('#');
+      }
+
+      // Get working directory based on runtime type
+      let workdir = process.cwd();
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        workdir = wc.workdir;
       }
 
       /*
@@ -84,7 +95,7 @@ export function useGit() {
         await git.clone({
           fs,
           http,
-          dir: webcontainer.workdir,
+          dir: workdir,
           url: baseUrl,
           depth: 1,
           singleBranch: true,
@@ -135,7 +146,7 @@ export function useGit() {
           data[key] = value;
         }
 
-        return { workdir: webcontainer.workdir, data };
+        return { workdir, data };
       } catch (error) {
         console.error('Git clone error:', error);
 
@@ -175,114 +186,152 @@ export function useGit() {
         }
       }
     },
-    [webcontainer, fs, ready],
+    [runtime, fs, ready],
   );
 
   return { ready, gitClone };
 }
 
 const getFs = (
-  webcontainer: WebContainer,
+  runtime: RuntimeAdapter,
   record: MutableRefObject<Record<string, { data: any; encoding?: string }>>,
 ) => ({
   promises: {
     readFile: async (path: string, options: any) => {
       const encoding = options?.encoding;
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+
+      // Handle path based on runtime type
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        const result = await webcontainer.fs.readFile(relativePath, encoding);
-
+        const result = await runtime.fs.readFile(targetPath, encoding);
         return result;
       } catch (error) {
         throw error;
       }
     },
     writeFile: async (path: string, data: any, options: any = {}) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      // Handle path based on runtime type
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       if (record.current) {
-        record.current[relativePath] = { data, encoding: options?.encoding };
+        record.current[targetPath] = { data, encoding: options?.encoding };
       }
 
       try {
-        // Handle encoding properly based on data type
-        if (data instanceof Uint8Array) {
-          // For binary data, don't pass encoding
-          const result = await webcontainer.fs.writeFile(relativePath, data);
-          return result;
-        } else {
-          // For text data, use the encoding if provided
-          const encoding = options?.encoding || 'utf8';
-          const result = await webcontainer.fs.writeFile(relativePath, data, encoding);
-
-          return result;
-        }
+        // RuntimeAdapter handles both binary and text data
+        await runtime.fs.writeFile(targetPath, data);
+        return;
       } catch (error) {
         throw error;
       }
     },
     mkdir: async (path: string, options: any) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        const result = await webcontainer.fs.mkdir(relativePath, { ...options, recursive: true });
-
-        return result;
+        await runtime.fs.mkdir(targetPath, { ...options, recursive: true });
+        return;
       } catch (error) {
         throw error;
       }
     },
     readdir: async (path: string, options: any) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        const result = await webcontainer.fs.readdir(relativePath, options);
-
+        const result = await runtime.fs.readdir(targetPath, options);
         return result;
       } catch (error) {
         throw error;
       }
     },
     rm: async (path: string, options: any) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        const result = await webcontainer.fs.rm(relativePath, { ...(options || {}) });
-
-        return result;
+        await runtime.fs.rm(targetPath, { ...(options || {}) });
+        return;
       } catch (error) {
         throw error;
       }
     },
     rmdir: async (path: string, options: any) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        const result = await webcontainer.fs.rm(relativePath, { recursive: true, ...options });
-
-        return result;
+        await runtime.fs.rm(targetPath, { recursive: true, ...options });
+        return;
       } catch (error) {
         throw error;
       }
     },
     unlink: async (path: string) => {
-      const relativePath = pathUtils.relative(webcontainer.workdir, path);
+      let targetPath = path;
+      if (runtime.type === 'webcontainer') {
+        const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+        const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+        const wc = await adapter.getWebContainer();
+        targetPath = pathUtils.relative(wc.workdir, path);
+      }
 
       try {
-        return await webcontainer.fs.rm(relativePath, { recursive: false });
+        return await runtime.fs.rm(targetPath, { recursive: false });
       } catch (error) {
         throw error;
       }
     },
     stat: async (path: string) => {
       try {
-        const relativePath = pathUtils.relative(webcontainer.workdir, path);
-        const dirPath = pathUtils.dirname(relativePath);
-        const fileName = pathUtils.basename(relativePath);
+        let targetPath = path;
+        if (runtime.type === 'webcontainer') {
+          const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+          const adapter = runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+          const wc = await adapter.getWebContainer();
+          targetPath = pathUtils.relative(wc.workdir, path);
+        }
+
+        const dirPath = pathUtils.dirname(targetPath);
+        const fileName = pathUtils.basename(targetPath);
 
         // Special handling for .git/index file
-        if (relativePath === '.git/index') {
+        if (targetPath === '.git/index') {
           return {
             isFile: () => true,
             isDirectory: () => false,
@@ -308,8 +357,8 @@ const getFs = (
           };
         }
 
-        const resp = await webcontainer.fs.readdir(dirPath, { withFileTypes: true });
-        const fileInfo = resp.find((x) => x.name === fileName);
+        const resp = await runtime.fs.readdir(dirPath, { withFileTypes: true });
+        const fileInfo = resp.find((x: any) => x.name === fileName);
 
         if (!fileInfo) {
           const err = new Error(`ENOENT: no such file or directory, stat '${path}'`) as NodeJS.ErrnoException;
@@ -355,7 +404,7 @@ const getFs = (
       }
     },
     lstat: async (path: string) => {
-      return await getFs(webcontainer, record).promises.stat(path);
+      return await getFs(runtime, record).promises.stat(path);
     },
     readlink: async (path: string) => {
       throw new Error(`EINVAL: invalid argument, readlink '${path}'`);

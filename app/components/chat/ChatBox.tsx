@@ -4,7 +4,6 @@ import { classNames } from '~/utils/classNames';
 import { PROVIDER_LIST } from '~/utils/constants';
 import { ModelSelector } from '~/components/chat/ModelSelector';
 import { APIKeyManager } from './APIKeyManager';
-import { LOCAL_PROVIDERS } from '~/lib/stores/settings';
 import FilePreview from './FilePreview';
 import { ScreenshotStateManager } from './ScreenshotStateManager';
 import { SendButton } from './SendButton.client';
@@ -12,6 +11,7 @@ import { IconButton } from '~/components/ui/IconButton';
 import { toast } from 'react-toastify';
 import { SupabaseConnection } from './SupabaseConnection';
 import { ExpoQrModal } from '~/components/workbench/ExpoQrModal';
+import { DirectorySelector } from './DirectorySelector';
 import styles from './BaseChat.module.scss';
 import type { ProviderInfo } from '~/types/model';
 import type { DesignScheme } from '~/types/design-scheme';
@@ -26,8 +26,8 @@ interface ChatBoxProps {
   apiKeys: Record<string, string>;
   isModelLoading: string | undefined;
   onApiKeysChange: (providerName: string, apiKey: string) => void;
-  selectedApi?: 'claude' | 'gemini-pro' | 'gemini-flash';
-  setSelectedApi?: (api: 'claude' | 'gemini-pro' | 'gemini-flash') => void;
+  selectedApi?: 'claude';
+  setSelectedApi?: (api: 'claude') => void;
   uploadedFiles: File[];
   imageDataList: string[];
   textareaRef: React.RefObject<HTMLTextAreaElement> | undefined;
@@ -60,6 +60,8 @@ interface ChatBoxProps {
   setDesignScheme?: (scheme: DesignScheme) => void;
   selectedElement?: ElementInfo | null;
   setSelectedElement?: ((element: ElementInfo | null) => void) | undefined;
+  showComponentLibrary?: boolean;
+  setShowComponentLibrary?: (show: boolean) => void;
 }
 
 export const ChatBox: React.FC<ChatBoxProps> = (props) => {
@@ -191,6 +193,32 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
           }}
           value={props.input}
           onChange={(event) => {
+            const value = event.target.value;
+            const cursorPos = event.target.selectionStart || 0;
+
+            // Check if @ was just typed
+            if (value[cursorPos - 1] === '@') {
+              console.log('@ detected! Opening component library...');
+              props.setShowComponentLibrary?.(true);
+
+              // Remove the @ character
+              const newValue = value.slice(0, cursorPos - 1) + value.slice(cursorPos);
+
+              // Directly update textarea value
+              if (props.textareaRef && props.textareaRef.current) {
+                props.textareaRef.current.value = newValue;
+              }
+
+              // Create a proper synthetic event with the new value
+              const syntheticEvent = {
+                target: { value: newValue },
+                currentTarget: { value: newValue },
+              } as React.ChangeEvent<HTMLTextAreaElement>;
+
+              props.handleInputChange?.(syntheticEvent);
+              return;
+            }
+
             props.handleInputChange?.(event);
           }}
           onPaste={props.handlePaste}
@@ -238,64 +266,16 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                 {props.chatMode === 'discuss' ? <span>Discuss</span> : <span />}
               </IconButton>
             )}
+            <IconButton
+              title="Component Library"
+              className="transition-all"
+              onClick={() => props.setShowComponentLibrary?.(true)}
+            >
+              <div className="i-ph:package text-xl" />
+            </IconButton>
+            <DirectorySelector disabled={props.chatStarted} />
           </div>
           <div className="flex gap-2 items-center">
-            {/* API Selector */}
-            <div className="flex gap-1 items-center">
-              <button
-                type="button"
-                className={classNames(
-                  'px-3 py-1.5 text-xs font-medium transition-all rounded-lg bg-transparent cursor-pointer',
-                  props.selectedApi === 'claude'
-                    ? '!bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent'
-                    : 'text-rax-elements-item-contentDefault hover:bg-rax-elements-item-backgroundActive'
-                )}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  props.setSelectedApi?.('claude');
-                }}
-                disabled={props.isStreaming}
-              >
-                Claude
-              </button>
-              <button
-                type="button"
-                className={classNames(
-                  'px-3 py-1.5 text-xs font-medium transition-all rounded-lg bg-transparent cursor-pointer',
-                  props.selectedApi === 'gemini-pro'
-                    ? '!bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent'
-                    : 'text-rax-elements-item-contentDefault hover:bg-rax-elements-item-backgroundActive'
-                )}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  props.setSelectedApi?.('gemini-pro');
-                }}
-                disabled={props.isStreaming}
-                title="Gemini 2.5 Pro - Most capable"
-              >
-                Gemini Pro
-              </button>
-              <button
-                type="button"
-                className={classNames(
-                  'px-3 py-1.5 text-xs font-medium transition-all rounded-lg bg-transparent cursor-pointer',
-                  props.selectedApi === 'gemini-flash'
-                    ? '!bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent'
-                    : 'text-rax-elements-item-contentDefault hover:bg-rax-elements-item-backgroundActive'
-                )}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  props.setSelectedApi?.('gemini-flash');
-                }}
-                disabled={props.isStreaming}
-                title="Gemini 2.5 Flash - Fast and efficient"
-              >
-                Gemini Flash
-              </button>
-            </div>
             <SupabaseConnection />
             <SendButton
               show={props.input.length > 0 || props.isStreaming || props.uploadedFiles.length > 0}

@@ -288,3 +288,17 @@ export function usePreviewStore() {
 
   return previewsStore;
 }
+
+/**
+ * Get a store-based preview refresher that works for both WebContainer and Electron.
+ * Use workbenchStore.previews to avoid coupling to the preview store type.
+ */
+export function getPreviewRefresher(): { refreshAllPreviews: () => void } {
+  // Import dynamically to avoid circular deps
+  try {
+    const store = usePreviewStore();
+    return store;
+  } catch {
+    return { refreshAllPreviews: () => {} };
+  }
+}

@@ -1,12 +1,16 @@
 /**
- * User registration endpoint
+ * User registration endpoint (email/password)
  */
 import { type ActionFunctionArgs, json } from '@remix-run/cloudflare';
-import { UserService } from '~/lib/db/UserService';
-import { AuthService } from '~/lib/db/AuthService';
-import { AuditService } from '~/lib/db/AuditService';
-import { hashPassword, validatePasswordStrength } from '~/lib/auth/password';
-import { createSession, setRefreshTokenCookie } from '~/lib/auth/session.server';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { signUpWithEmail, convertSupabaseUser } from '~/lib/supabase/auth';
+import {
+  isValidEmail,
+  isValidPassword,
+  isValidName,
+  sanitizeString,
+  sanitizeErrorMessage,
+} from '~/lib/utils/validation';
 
 export async function action({ request, context }: ActionFunctionArgs) {
   if (request.method !== 'POST') {
@@ -14,97 +18,81 @@ export async function action({ request, context }: ActionFunctionArgs) {
   }
 
   try {
-    const body = (await request.json()) as { email?: string; password?: string; name?: string };
-    const { email, password, name } = body;
+    const body = await request.json();
+    const email = sanitizeString(body.email);
+    const password = body.password;
+    const rawName = body.name;
 
-    // Validation
-    if (!email || !password) {
-      return json({ error: 'Email and password are required' }, { status: 400 });
+    // Validate email
+    if (!email) {
+      return json({ error: 'Email is required' }, { status: 400 });
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(email)) {
+    if (!isValidEmail(email)) {
       return json({ error: 'Invalid email format' }, { status: 400 });
     }
 
-    // Validate password strength
-    const passwordValidation = validatePasswordStrength(password);
+    // Validate password
+    if (!password) {
+      return json({ error: 'Password is required' }, { status: 400 });
+    }
 
+    const passwordValidation = isValidPassword(password);
     if (!passwordValidation.valid) {
-      return json(
-        {
-          error: 'Password does not meet requirements',
-          details: passwordValidation.errors,
-        },
-        { status: 400 },
-      );
+      return json({ error: passwordValidation.error || 'Invalid password' }, { status: 400 });
+    }
+
+    // Validate and sanitize name (optional field)
+    let name = undefined;
+    if (rawName) {
+      const nameValidation = isValidName(rawName);
+      if (!nameValidation.valid) {
+        return json({ error: nameValidation.error || 'Invalid name' }, { status: 400 });
+      }
+      name = nameValidation.sanitized;
     }
 
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    const userService = new UserService(db);
-    const auditService = new AuditService(db);
+    const { user, session } = await signUpWithEmail(supabase, email, password, {
+      name,
+      redirectTo: `${new URL(request.url).origin}/api/auth/callback`,
+    });
 
-    // Check if email already exists
-    const existingUser = await userService.findByEmail(email);
-
-    if (existingUser) {
-      return json({ error: 'Email already registered' }, { status: 409 });
+    if (!user) {
+      return json(
+        {
+          error: 'Failed to create account',
+        },
+        { status: 500, headers },
+      );
     }
-
-    // Hash password
-    const password_hash = await hashPassword(password);
-
-    // Create user
-    const user = await userService.createUser({
-      email,
-      password_hash,
-      name: name || undefined,
-    });
-
-    // Log registration
-    await auditService.logEvent({
-      user_id: user.id,
-      event_type: 'register',
-      ip_address: request.headers.get('cf-connecting-ip') || undefined,
-      user_agent: request.headers.get('user-agent') || undefined,
-      metadata: { method: 'email' },
-    });
-
-    // Create session
-    const session = await createSession(db, user.id, {
-      userAgent: request.headers.get('user-agent') || undefined,
-      ipAddress: request.headers.get('cf-connecting-ip') || undefined,
-      secret: env.JWT_SECRET,
-    });
-
-    // Set refresh token cookie
-    const responseHeaders = new Headers();
-    setRefreshTokenCookie(responseHeaders, session.refreshToken);
 
     return json(
       {
         success: true,
-        user: session.user,
-        accessToken: session.accessToken,
-        expiresAt: session.expiresAt,
+        user: convertSupabaseUser(user),
+        session,
+        message: session ? 'Account created successfully' : 'Please check your email to verify your account',
       },
       {
-        status: 201,
-        headers: responseHeaders,
+        status: 200,
+        headers,
       },
     );
   } catch (error: any) {
-    console.error('Registration error:', error);
+    // Log error server-side only (not exposed to client)
+    console.error('[Auth:Register] Error:', {
+      message: error.message,
+      timestamp: new Date().toISOString(),
+    });
 
     return json(
       {
-        error: error.message || 'Failed to register user',
+        error: sanitizeErrorMessage(error),
       },
-      { status: 500 },
+      { status: 400 },
     );
   }
 }

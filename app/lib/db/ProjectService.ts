@@ -1,7 +1,8 @@
 /**
- * Project service for managing cloud-stored projects/apps
+ * Project Service - Supabase
+ * Manages user projects and files
  */
-import type { D1Database } from './types';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface Project {
   id: string;
@@ -14,9 +15,19 @@ export interface Project {
   status: 'active' | 'archived' | 'deleted';
   total_size_bytes: number;
   file_count: number;
-  created_at: number;
-  updated_at: number;
-  last_accessed_at: number | null;
+  // Project import fields (Electron only)
+  source_type?: 'template' | 'imported-local' | 'imported-github';
+  git_remote_url?: string | null;
+  local_path?: string | null;
+  // Cloudflare deployment fields
+  cloudflare_subdomain?: string | null;
+  cloudflare_pages_project_id?: string | null;
+  cloudflare_pages_deployment_id?: string | null;
+  backend_handler_key?: string | null;
+  deployment_status?: string | null;
+  created_at: string;
+  updated_at: string;
+  last_accessed_at: string;
 }
 
 export interface ProjectFile {
@@ -24,509 +35,375 @@ export interface ProjectFile {
   project_id: string;
   user_id: string;
   file_path: string;
-  r2_key: string;
+  storage_key: string; // R2/S3 key
   size_bytes: number;
   mime_type: string | null;
   file_hash: string | null;
-  is_binary: number;
-  created_at: number;
-  updated_at: number;
-}
-
-export interface ProjectSnapshot {
-  id: string;
-  project_id: string;
-  user_id: string;
-  snapshot_name: string | null;
-  description: string | null;
-  file_manifest: string; // JSON array
-  created_at: number;
-}
-
-export interface ProjectListItem {
-  id: string;
-  name: string;
-  description: string | null;
-  framework: string | null;
-  status: string;
-  file_count: number;
-  total_size_bytes: number;
-  created_at: number;
-  updated_at: number;
-  last_accessed_at: number | null;
+  is_binary: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export class ProjectService {
-  constructor(private db: D1Database) {}
+  constructor(private supabase: SupabaseClient) {}
 
   /**
    * Create a new project
    */
-  async createProject(data: {
-    id?: string; // Optional: use provided ID (e.g., from chatId)
-    userId: string;
-    chatId?: string;
-    name: string;
-    description?: string;
-    framework?: string;
-    template?: string;
-  }): Promise<Project> {
-    const now = Date.now();
-    const project: Project = {
-      id: data.id || crypto.randomUUID(), // Use provided ID or generate new one
-      user_id: data.userId,
-      chat_id: data.chatId || null,
-      name: data.name,
-      description: data.description || null,
-      framework: data.framework || null,
-      template: data.template || null,
-      status: 'active',
-      total_size_bytes: 0,
-      file_count: 0,
-      created_at: now,
-      updated_at: now,
-      last_accessed_at: now,
-    };
+  async createProject(
+    userId: string,
+    name: string,
+    options?: {
+      description?: string;
+      framework?: string;
+      template?: string;
+      chatId?: string;
+    },
+  ): Promise<Project> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .insert({
+        user_id: userId,
+        name,
+        description: options?.description,
+        framework: options?.framework,
+        template: options?.template,
+        chat_id: options?.chatId,
+      })
+      .select()
+      .single();
 
-    try {
-      const result = await this.db
-        .prepare(
-          `INSERT INTO projects (id, user_id, chat_id, name, description, framework, template, status, total_size_bytes, file_count, created_at, updated_at, last_accessed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          project.id,
-          project.user_id,
-          project.chat_id,
-          project.name,
-          project.description,
-          project.framework,
-          project.template,
-          project.status,
-          project.total_size_bytes,
-          project.file_count,
-          project.created_at,
-          project.updated_at,
-          project.last_accessed_at,
-        )
-        .run();
-      
-      // Check if the insert was successful
-      if (!result.success) {
-        throw new Error(`Failed to insert project: ${JSON.stringify(result)}`);
-      }
-    } catch (error: any) {
-      // Check if it's a duplicate key error
-      if (error.message && error.message.includes('UNIQUE constraint failed')) {
-        throw new Error(`Project with ID ${project.id} already exists`);
-      }
-      // Log the full error for debugging
-      console.error('Failed to create project:', error);
-      throw error;
+    if (error) {
+      console.error('Error creating project:', error);
+      throw new Error(error.message);
     }
 
-    return project;
+    return data;
   }
 
   /**
    * Get project by ID
    */
   async getProjectById(projectId: string, userId: string): Promise<Project | null> {
-    const result = await this.db
-      .prepare(`SELECT * FROM projects WHERE id = ? AND user_id = ? LIMIT 1`)
-      .bind(projectId, userId)
-      .first<Project>();
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('*')
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .single();
 
-    // Update last accessed time
-    if (result) {
-      await this.db
-        .prepare(`UPDATE projects SET last_accessed_at = ? WHERE id = ?`)
-        .bind(Date.now(), projectId)
-        .run();
+    if (error) {
+      console.error('Error fetching project:', error);
+      return null;
     }
 
-    return result || null;
+    // Update last_accessed_at
+    await this.supabase
+      .from('projects')
+      .update({ last_accessed_at: new Date().toISOString() })
+      .eq('id', projectId);
+
+    return data;
   }
 
   /**
-   * Get all projects for a user
+   * List user's projects
    */
-  async getUserProjects(
+  async listProjects(
     userId: string,
-    status: 'active' | 'archived' | 'all' = 'active',
+    status: 'active' | 'archived' | 'deleted' = 'active',
     limit: number = 100,
     offset: number = 0,
-  ): Promise<ProjectListItem[]> {
-    let query = `SELECT id, name, description, framework, status, file_count, total_size_bytes, created_at, updated_at, last_accessed_at
-                 FROM projects 
-                 WHERE user_id = ?`;
+  ): Promise<{ projects: Project[]; totalCount: number }> {
+    const { data, error, count } = await this.supabase
+      .from('projects')
+      .select('*', { count: 'exact' })
+      .eq('user_id', userId)
+      .eq('status', status)
+      .order('updated_at', { ascending: false })
+      .range(offset, offset + limit - 1);
 
-    const params: any[] = [userId];
-
-    if (status !== 'all') {
-      query += ` AND status = ?`;
-      params.push(status);
+    if (error) {
+      console.error('Error listing projects:', error);
+      return { projects: [], totalCount: 0 };
     }
 
-    query += ` ORDER BY updated_at DESC LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
-
-    const result = await this.db.prepare(query).bind(...params).all<ProjectListItem>();
-
-    return result.results || [];
+    return {
+      projects: data || [],
+      totalCount: count || 0,
+    };
   }
 
   /**
-   * Get projects by chat ID
-   */
-  async getProjectsByChatId(chatId: string, userId: string): Promise<ProjectListItem[]> {
-    const result = await this.db
-      .prepare(
-        `SELECT id, name, description, framework, status, file_count, total_size_bytes, created_at, updated_at, last_accessed_at
-         FROM projects 
-         WHERE chat_id = ? AND user_id = ? AND status = 'active'
-         ORDER BY updated_at DESC`,
-      )
-      .bind(chatId, userId)
-      .all<ProjectListItem>();
-
-    return result.results || [];
-  }
-
-  /**
-   * Update project metadata
+   * Update project
    */
   async updateProject(
     projectId: string,
     userId: string,
-    data: {
-      name?: string;
-      description?: string;
-      framework?: string;
-      status?: 'active' | 'archived' | 'deleted';
-    },
-  ): Promise<void> {
-    const updates: string[] = ['updated_at = ?'];
-    const values: any[] = [Date.now()];
+    updates: Partial<Pick<Project, 'name' | 'description' | 'status'>>,
+  ): Promise<Project | null> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .update(updates)
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .select()
+      .single();
 
-    if (data.name !== undefined) {
-      updates.push('name = ?');
-      values.push(data.name);
+    if (error) {
+      console.error('Error updating project:', error);
+      throw new Error(error.message);
     }
 
-    if (data.description !== undefined) {
-      updates.push('description = ?');
-      values.push(data.description);
-    }
-
-    if (data.framework !== undefined) {
-      updates.push('framework = ?');
-      values.push(data.framework);
-    }
-
-    if (data.status !== undefined) {
-      updates.push('status = ?');
-      values.push(data.status);
-    }
-
-    values.push(projectId, userId);
-
-    await this.db
-      .prepare(`UPDATE projects SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`)
-      .bind(...values)
-      .run();
+    return data;
   }
 
   /**
    * Delete project (soft delete)
    */
-  async deleteProject(projectId: string, userId: string): Promise<void> {
-    await this.db
-      .prepare(`UPDATE projects SET status = 'deleted', updated_at = ? WHERE id = ? AND user_id = ?`)
-      .bind(Date.now(), projectId, userId)
-      .run();
+  async deleteProject(projectId: string, userId: string): Promise<boolean> {
+    const { error } = await this.supabase
+      .from('projects')
+      .update({ status: 'deleted' })
+      .eq('id', projectId)
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('Error deleting project:', error);
+      return false;
+    }
+
+    return true;
   }
 
   /**
-   * Hard delete project and all associated files
+   * Add or update project file metadata
    */
-  async hardDeleteProject(projectId: string, userId: string): Promise<ProjectFile[]> {
-    // Get all files for R2 cleanup
-    const files = await this.getProjectFiles(projectId, userId);
-
-    // Delete project (cascade will delete files)
-    await this.db.prepare(`DELETE FROM projects WHERE id = ? AND user_id = ?`).bind(projectId, userId).run();
-
-    return files;
-  }
-
-  /**
-   * Add or update a file in the project
-   */
-  async upsertProjectFile(data: {
+  async upsertProjectFile(file: {
     projectId: string;
     userId: string;
     filePath: string;
-    r2Key: string;
+    storageKey: string;
     sizeBytes: number;
     mimeType?: string;
     fileHash?: string;
     isBinary?: boolean;
   }): Promise<ProjectFile> {
-    const now = Date.now();
+    const { data, error } = await this.supabase
+      .from('project_files')
+      .upsert(
+        {
+          project_id: file.projectId,
+          user_id: file.userId,
+          file_path: file.filePath,
+          storage_key: file.storageKey,
+          size_bytes: file.sizeBytes,
+          mime_type: file.mimeType,
+          file_hash: file.fileHash,
+          is_binary: file.isBinary || false,
+        },
+        {
+          onConflict: 'project_id,file_path',
+        },
+      )
+      .select()
+      .single();
 
-    // Check if file already exists
-    const existing = await this.db
-      .prepare(`SELECT * FROM project_files WHERE project_id = ? AND file_path = ? LIMIT 1`)
-      .bind(data.projectId, data.filePath)
-      .first<ProjectFile>();
-
-    let file: ProjectFile;
-
-    if (existing) {
-      // Update existing file
-      file = {
-        ...existing,
-        r2_key: data.r2Key,
-        size_bytes: data.sizeBytes,
-        mime_type: data.mimeType || existing.mime_type,
-        file_hash: data.fileHash || existing.file_hash,
-        is_binary: data.isBinary ? 1 : existing.is_binary,
-        updated_at: now,
-      };
-
-      await this.db
-        .prepare(
-          `UPDATE project_files 
-           SET r2_key = ?, size_bytes = ?, mime_type = ?, file_hash = ?, is_binary = ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .bind(file.r2_key, file.size_bytes, file.mime_type, file.file_hash, file.is_binary, file.updated_at, file.id)
-        .run();
-
-      // Update project size (remove old size, add new size)
-      const sizeDiff = data.sizeBytes - existing.size_bytes;
-      await this.db
-        .prepare(`UPDATE projects SET total_size_bytes = total_size_bytes + ?, updated_at = ? WHERE id = ?`)
-        .bind(sizeDiff, now, data.projectId)
-        .run();
-    } else {
-      // Create new file
-      file = {
-        id: crypto.randomUUID(),
-        project_id: data.projectId,
-        user_id: data.userId,
-        file_path: data.filePath,
-        r2_key: data.r2Key,
-        size_bytes: data.sizeBytes,
-        mime_type: data.mimeType || null,
-        file_hash: data.fileHash || null,
-        is_binary: data.isBinary ? 1 : 0,
-        created_at: now,
-        updated_at: now,
-      };
-
-      await this.db
-        .prepare(
-          `INSERT INTO project_files (id, project_id, user_id, file_path, r2_key, size_bytes, mime_type, file_hash, is_binary, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          file.id,
-          file.project_id,
-          file.user_id,
-          file.file_path,
-          file.r2_key,
-          file.size_bytes,
-          file.mime_type,
-          file.file_hash,
-          file.is_binary,
-          file.created_at,
-          file.updated_at,
-        )
-        .run();
-
-      // Update project size and file count
-      await this.db
-        .prepare(
-          `UPDATE projects 
-           SET total_size_bytes = total_size_bytes + ?, 
-               file_count = file_count + 1, 
-               updated_at = ? 
-           WHERE id = ?`,
-        )
-        .bind(data.sizeBytes, now, data.projectId)
-        .run();
+    if (error) {
+      console.error('Error upserting project file:', error);
+      throw new Error(error.message);
     }
 
-    return file;
+    // Update project totals
+    await this.updateProjectTotals(file.projectId);
+
+    return data;
   }
 
   /**
-   * Get all files for a project
+   * Get project files
    */
   async getProjectFiles(projectId: string, userId: string): Promise<ProjectFile[]> {
-    const result = await this.db
-      .prepare(`SELECT * FROM project_files WHERE project_id = ? AND user_id = ? ORDER BY file_path ASC`)
-      .bind(projectId, userId)
-      .all<ProjectFile>();
+    const { data, error } = await this.supabase
+      .from('project_files')
+      .select('*')
+      .eq('project_id', projectId)
+      .eq('user_id', userId)
+      .order('file_path');
 
-    return result.results || [];
+    if (error) {
+      console.error('Error fetching project files:', error);
+      return [];
+    }
+
+    return data || [];
   }
 
   /**
-   * Get a specific file
+   * Delete project file
    */
-  async getProjectFile(projectId: string, filePath: string, userId: string): Promise<ProjectFile | null> {
-    const result = await this.db
-      .prepare(`SELECT * FROM project_files WHERE project_id = ? AND file_path = ? AND user_id = ? LIMIT 1`)
-      .bind(projectId, filePath, userId)
-      .first<ProjectFile>();
+  async deleteProjectFile(fileId: string, userId: string): Promise<boolean> {
+    // Get file first to update project totals
+    const { data: file } = await this.supabase
+      .from('project_files')
+      .select('project_id')
+      .eq('id', fileId)
+      .eq('user_id', userId)
+      .single();
 
-    return result || null;
+    const { error } = await this.supabase
+      .from('project_files')
+      .delete()
+      .eq('id', fileId)
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('Error deleting project file:', error);
+      return false;
+    }
+
+    // Update project totals
+    if (file) {
+      await this.updateProjectTotals(file.project_id);
+    }
+
+    return true;
   }
 
   /**
-   * Delete a file from the project
+   * Update project file counts and size
    */
-  async deleteProjectFile(projectId: string, filePath: string, userId: string): Promise<ProjectFile | null> {
-    // Get file info before deleting (for R2 cleanup)
-    const file = await this.getProjectFile(projectId, filePath, userId);
+  private async updateProjectTotals(projectId: string): Promise<void> {
+    const { data, error } = await this.supabase
+      .from('project_files')
+      .select('size_bytes')
+      .eq('project_id', projectId);
 
-    if (!file) {
+    if (error || !data) return;
+
+    const totalSize = data.reduce((sum, file) => sum + (file.size_bytes || 0), 0);
+    const fileCount = data.length;
+
+    await this.supabase
+      .from('projects')
+      .update({
+        total_size_bytes: totalSize,
+        file_count: fileCount,
+      })
+      .eq('id', projectId);
+  }
+
+  /**
+   * Create an imported project (Electron only)
+   */
+  async createImportedProject(
+    userId: string,
+    name: string,
+    sourceType: 'imported-local' | 'imported-github',
+    localPath: string,
+    options?: {
+      description?: string;
+      gitRemoteUrl?: string;
+      framework?: string;
+      chatId?: string;
+    },
+  ): Promise<Project> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .insert({
+        user_id: userId,
+        name,
+        description: options?.description,
+        framework: options?.framework,
+        source_type: sourceType,
+        local_path: localPath,
+        git_remote_url: options?.gitRemoteUrl,
+        chat_id: options?.chatId,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error creating imported project:', error);
+      throw new Error(error.message);
+    }
+
+    return data;
+  }
+
+  /**
+   * Get project by local path (check for duplicates)
+   */
+  async getProjectByLocalPath(userId: string, localPath: string): Promise<Project | null> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('local_path', localPath)
+      .neq('status', 'deleted')
+      .single();
+
+    if (error) {
+      // Not found or other error
       return null;
     }
 
-    await this.db
-      .prepare(`DELETE FROM project_files WHERE project_id = ? AND file_path = ? AND user_id = ?`)
-      .bind(projectId, filePath, userId)
-      .run();
-
-    // Update project size and file count
-    await this.db
-      .prepare(
-        `UPDATE projects 
-         SET total_size_bytes = total_size_bytes - ?, 
-             file_count = file_count - 1, 
-             updated_at = ? 
-         WHERE id = ?`,
-      )
-      .bind(file.size_bytes, Date.now(), projectId)
-      .run();
-
-    return file;
+    return data;
   }
 
   /**
-   * Create a snapshot of the project
+   * List imported projects
    */
-  async createSnapshot(data: {
-    projectId: string;
-    userId: string;
-    snapshotName?: string;
-    description?: string;
-  }): Promise<ProjectSnapshot> {
-    // Get all current files
-    const files = await this.getProjectFiles(data.projectId, data.userId);
+  async listImportedProjects(
+    userId: string,
+    sourceType?: 'imported-local' | 'imported-github',
+    limit: number = 100,
+    offset: number = 0,
+  ): Promise<{ projects: Project[]; totalCount: number }> {
+    let query = this.supabase
+      .from('projects')
+      .select('*', { count: 'exact' })
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .in('source_type', sourceType ? [sourceType] : ['imported-local', 'imported-github'])
+      .order('updated_at', { ascending: false })
+      .range(offset, offset + limit - 1);
 
-    const manifest = files.map((f) => ({
-      path: f.file_path,
-      r2_key: f.r2_key,
-      hash: f.file_hash,
-      size: f.size_bytes,
-    }));
+    const { data, error, count } = await query;
 
-    const snapshot: ProjectSnapshot = {
-      id: crypto.randomUUID(),
-      project_id: data.projectId,
-      user_id: data.userId,
-      snapshot_name: data.snapshotName || null,
-      description: data.description || null,
-      file_manifest: JSON.stringify(manifest),
-      created_at: Date.now(),
-    };
-
-    await this.db
-      .prepare(
-        `INSERT INTO project_snapshots (id, project_id, user_id, snapshot_name, description, file_manifest, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        snapshot.id,
-        snapshot.project_id,
-        snapshot.user_id,
-        snapshot.snapshot_name,
-        snapshot.description,
-        snapshot.file_manifest,
-        snapshot.created_at,
-      )
-      .run();
-
-    return snapshot;
-  }
-
-  /**
-   * Get all snapshots for a project
-   */
-  async getProjectSnapshots(projectId: string, userId: string): Promise<ProjectSnapshot[]> {
-    const result = await this.db
-      .prepare(
-        `SELECT * FROM project_snapshots 
-         WHERE project_id = ? AND user_id = ? 
-         ORDER BY created_at DESC`,
-      )
-      .bind(projectId, userId)
-      .all<ProjectSnapshot>();
-
-    return result.results || [];
-  }
-
-  /**
-   * Get project count for a user
-   */
-  async getProjectCount(userId: string, status: 'active' | 'archived' | 'all' = 'active'): Promise<number> {
-    let query = `SELECT COUNT(*) as count FROM projects WHERE user_id = ?`;
-    const params: any[] = [userId];
-
-    if (status !== 'all') {
-      query += ` AND status = ?`;
-      params.push(status);
+    if (error) {
+      console.error('Error listing imported projects:', error);
+      return { projects: [], totalCount: 0 };
     }
 
-    const result = await this.db.prepare(query).bind(...params).first<{ count: number }>();
-
-    return result?.count || 0;
+    return {
+      projects: data || [],
+      totalCount: count || 0,
+    };
   }
 
   /**
-   * Search projects by name or description
+   * Update imported project Git remote URL
    */
-  async searchProjects(userId: string, query: string, limit: number = 20): Promise<ProjectListItem[]> {
-    const searchTerm = `%${query}%`;
-    const result = await this.db
-      .prepare(
-        `SELECT id, name, description, framework, status, file_count, total_size_bytes, created_at, updated_at, last_accessed_at
-         FROM projects 
-         WHERE user_id = ? AND status = 'active' AND (name LIKE ? OR description LIKE ?)
-         ORDER BY updated_at DESC 
-         LIMIT ?`,
-      )
-      .bind(userId, searchTerm, searchTerm, limit)
-      .all<ProjectListItem>();
+  async updateGitRemoteUrl(
+    projectId: string,
+    userId: string,
+    gitRemoteUrl: string | null,
+  ): Promise<Project | null> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .update({ git_remote_url: gitRemoteUrl })
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .select()
+      .single();
 
-    return result.results || [];
-  }
+    if (error) {
+      console.error('Error updating git remote URL:', error);
+      return null;
+    }
 
-  /**
-   * Get total storage used by user's projects
-   */
-  async getUserProjectStorageBytes(userId: string): Promise<number> {
-    const result = await this.db
-      .prepare(`SELECT COALESCE(SUM(total_size_bytes), 0) as total FROM projects WHERE user_id = ? AND status != 'deleted'`)
-      .bind(userId)
-      .first<{ total: number }>();
-
-    return result?.total || 0;
+    return data;
   }
 }
 

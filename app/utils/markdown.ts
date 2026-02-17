@@ -86,9 +86,13 @@ const rehypeSanitizeOptions: RehypeSanitizeOptions = {
     div: [
       ...(defaultSchema.attributes?.div ?? []),
       'data*',
-      ['className', '__raxArtifact__', '__raxThought__', '__raxQuickAction', '__raxSelectedElement__', '__raxDevPlan__'],
+      ['className', '__raxArtifact__', '__raxThought__', '__raxQuickAction', '__raxSelectedElement__', '__raxDevPlan__', 'rax-progress-text'],
 
       // ['className', '__raxThought__']
+    ],
+    span: [
+      ...(defaultSchema.attributes?.span ?? []),
+      ['className', 'rax-progress-text'],
     ],
     button: [
       ...(defaultSchema.attributes?.button ?? []),

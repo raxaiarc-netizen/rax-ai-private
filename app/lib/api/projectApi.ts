@@ -1,6 +1,8 @@
 /**
  * Client-side API for project operations
+ * Uses Supabase cookie-based authentication
  */
+import { getSupabaseBrowserClient } from '~/lib/supabase/client';
 
 export interface ProjectListItem {
   id: string;
@@ -26,6 +28,9 @@ export interface Project {
   status: 'active' | 'archived' | 'deleted';
   total_size_bytes: number;
   file_count: number;
+  source_type?: 'template' | 'imported-local' | 'imported-github';
+  git_remote_url?: string | null;
+  local_path?: string | null;
   created_at: number;
   updated_at: number;
   last_accessed_at: number | null;
@@ -42,33 +47,54 @@ export interface ProjectFile {
 }
 
 export class ProjectAPI {
-  private static getAuthToken(): string | null {
-    return localStorage.getItem('accessToken');
+  /**
+   * Detect if running in Electron environment
+   */
+  private static isElectron(): boolean {
+    return typeof window !== 'undefined' && !!(window as any).electronAPI?.storage;
   }
 
-  private static async fetchWithAuth(url: string, options: RequestInit = {}) {
-    const token = this.getAuthToken();
-    if (!token) {
-      throw new Error('Not authenticated');
+  /**
+   * Get current user ID from Supabase session
+   */
+  private static async getCurrentUserId(): Promise<string> {
+    const supabase = getSupabaseBrowserClient();
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (!session?.user?.id) {
+      throw new Error('User not authenticated');
     }
 
+    return session.user.id;
+  }
+
+  /**
+   * Convert ISO timestamp to numeric timestamp
+   */
+  private static toNumericTimestamp(timestamp: string | number): number {
+    return typeof timestamp === 'string' ? new Date(timestamp).getTime() : timestamp;
+  }
+
+  /**
+   * Make authenticated requests using Supabase cookies
+   * Cookies are sent automatically with fetch requests
+   */
+  private static async fetchWithAuth(url: string, options: RequestInit = {}) {
     const response = await fetch(url, {
       ...options,
+      credentials: 'include', // Include cookies in the request
       headers: {
         ...options.headers,
-        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
     });
 
     if (response.status === 401) {
-      // Token expired, clear it
-      localStorage.removeItem('accessToken');
-      throw new Error('Authentication expired. Please sign in again.');
+      throw new Error('Authentication required. Please sign in.');
     }
 
     if (!response.ok) {
-      const error = await response.json();
+      const error = await response.json().catch(() => ({ error: 'Request failed' }));
       throw new Error(error.error || 'Request failed');
     }
 
@@ -84,7 +110,39 @@ export class ProjectAPI {
     framework?: string;
     template?: string;
     chatId?: string;
+    localPath?: string; // Optional: user-selected directory for the project
   }): Promise<Project> {
+    if (this.isElectron()) {
+      const userId = await this.getCurrentUserId();
+      const now = new Date().toISOString();
+      const project = {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        chat_id: data.chatId || null,
+        name: data.name,
+        description: data.description || null,
+        framework: data.framework || null,
+        template: data.template || null,
+        status: 'active' as const,
+        total_size_bytes: 0,
+        file_count: 0,
+        local_path: data.localPath || null, // Pass directory to StorageService
+        created_at: now,
+        updated_at: now,
+        last_accessed_at: now,
+      };
+
+      const created = await (window as any).electronAPI.storage.createProject(project);
+
+      // Return with numeric timestamps
+      return {
+        ...created,
+        created_at: this.toNumericTimestamp(created.created_at),
+        updated_at: this.toNumericTimestamp(created.updated_at),
+        last_accessed_at: this.toNumericTimestamp(created.last_accessed_at),
+      };
+    }
+
     const result = await this.fetchWithAuth('/api/projects/create', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -96,6 +154,23 @@ export class ProjectAPI {
    * Get project by ID
    */
   static async getProject(projectId: string): Promise<Project> {
+    if (this.isElectron()) {
+      const userId = await this.getCurrentUserId();
+      const project = await (window as any).electronAPI.storage.getProject(projectId, userId);
+
+      if (!project) {
+        throw new Error('Project not found');
+      }
+
+      // Return with numeric timestamps
+      return {
+        ...project,
+        created_at: this.toNumericTimestamp(project.created_at),
+        updated_at: this.toNumericTimestamp(project.updated_at),
+        last_accessed_at: this.toNumericTimestamp(project.last_accessed_at),
+      };
+    }
+
     const result = await this.fetchWithAuth(`/api/projects/${projectId}`);
     return result.project;
   }
@@ -112,6 +187,23 @@ export class ProjectAPI {
     total: number;
     totalStorage: number;
   }> {
+    if (this.isElectron()) {
+      const userId = await this.getCurrentUserId();
+      const result = await (window as any).electronAPI.storage.listProjects(userId, status, limit, offset);
+
+      // Convert timestamps to numbers
+      return {
+        projects: result.projects.map((project: any) => ({
+          ...project,
+          created_at: this.toNumericTimestamp(project.created_at),
+          updated_at: this.toNumericTimestamp(project.updated_at),
+          last_accessed_at: this.toNumericTimestamp(project.last_accessed_at),
+        })),
+        total: result.total,
+        totalStorage: result.totalStorage,
+      };
+    }
+
     return this.fetchWithAuth(`/api/projects/list?status=${status}&limit=${limit}&offset=${offset}`);
   }
 
@@ -135,6 +227,12 @@ export class ProjectAPI {
       status?: 'active' | 'archived' | 'deleted';
     },
   ): Promise<void> {
+    if (this.isElectron()) {
+      const userId = await this.getCurrentUserId();
+      await (window as any).electronAPI.storage.updateProject(projectId, userId, data);
+      return;
+    }
+
     await this.fetchWithAuth(`/api/projects/${projectId}`, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -145,6 +243,12 @@ export class ProjectAPI {
    * Delete project
    */
   static async deleteProject(projectId: string, hard: boolean = false): Promise<void> {
+    if (this.isElectron()) {
+      const userId = await this.getCurrentUserId();
+      await (window as any).electronAPI.storage.deleteProject(projectId, userId);
+      return;
+    }
+
     await this.fetchWithAuth(`/api/projects/${projectId}?hard=${hard}`, {
       method: 'DELETE',
     });
@@ -160,6 +264,11 @@ export class ProjectAPI {
     mimeType?: string,
     isBinary?: boolean,
   ): Promise<void> {
+    if (this.isElectron()) {
+      await (window as any).electronAPI.storage.saveFile(projectId, filePath, content);
+      return;
+    }
+
     await this.fetchWithAuth(`/api/projects/${projectId}/files`, {
       method: 'POST',
       body: JSON.stringify({ filePath, content, mimeType, isBinary }),
@@ -170,6 +279,11 @@ export class ProjectAPI {
    * Delete a file from the project
    */
   static async deleteFile(projectId: string, filePath: string): Promise<void> {
+    if (this.isElectron()) {
+      await (window as any).electronAPI.storage.deleteFile(projectId, filePath);
+      return;
+    }
+
     await this.fetchWithAuth(`/api/projects/${projectId}/files`, {
       method: 'DELETE',
       body: JSON.stringify({ filePath }),
@@ -185,6 +299,33 @@ export class ProjectAPI {
     totalSize: number;
     fileCount: number;
   }> {
+    if (this.isElectron()) {
+      const files = await (window as any).electronAPI.storage.listFiles(projectId);
+
+      // Load content for each file
+      const filesWithContent = await Promise.all(
+        files.map(async (file: any) => {
+          const content = await (window as any).electronAPI.storage.getFile(projectId, file.path);
+          return {
+            path: file.path,
+            content: content || '',
+            mimeType: file.mimeType,
+            isBinary: file.isBinary,
+            size: file.size,
+            hash: null,
+            updatedAt: file.updatedAt,
+          };
+        })
+      );
+
+      return {
+        projectId,
+        files: filesWithContent,
+        totalSize: files.reduce((sum: number, f: any) => sum + f.size, 0),
+        fileCount: files.length,
+      };
+    }
+
     return this.fetchWithAuth(`/api/projects/${projectId}/files/load`);
   }
 
@@ -211,10 +352,221 @@ export class ProjectAPI {
   }
 
   /**
-   * Check if user is authenticated
+   * Check if user is authenticated (uses Supabase session)
    */
-  static isAuthenticated(): boolean {
-    return !!this.getAuthToken();
+  static async isAuthenticated(): Promise<boolean> {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      return !!session;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Import a local project (Electron only)
+   * Creates a new blank chat for the project
+   */
+  static async importLocalProject(data: {
+    name: string;
+    localPath: string;
+    description?: string;
+    framework?: string;
+  }): Promise<{ project: Project; chatId: string }> {
+    if (!this.isElectron()) {
+      throw new Error('Project import is only available in Electron');
+    }
+
+    const userId = await this.getCurrentUserId();
+
+    // Check for duplicate by local path
+    const duplicateCheck = await this.checkDuplicateImport(data.localPath);
+    if (duplicateCheck.exists) {
+      throw new Error(`Project already imported: ${duplicateCheck.project?.name}`);
+    }
+
+    // Check if project has Git remote (with error handling)
+    let gitRemoteUrl: string | null = null;
+    try {
+      gitRemoteUrl = await (window as any).electronAPI.projectImport.getGitRemoteUrl(data.localPath);
+    } catch (error) {
+      console.warn('[ProjectAPI] Failed to get Git remote URL:', error);
+      // Continue without Git URL - not critical for import
+    }
+
+    // Create imported project first
+    const projectId = crypto.randomUUID();
+    const chatId = crypto.randomUUID();
+    const now = new Date().toISOString();
+
+    const project = {
+      id: projectId,
+      user_id: userId,
+      chat_id: chatId,
+      name: data.name,
+      description: data.description || null,
+      framework: data.framework || null,
+      template: null,
+      source_type: 'imported-local' as const,
+      local_path: data.localPath,
+      git_remote_url: gitRemoteUrl,
+      status: 'active' as const,
+      total_size_bytes: 0,
+      file_count: 0,
+      created_at: now,
+      updated_at: now,
+      last_accessed_at: now,
+    };
+
+    const created = await (window as any).electronAPI.storage.createProject(project);
+
+    // Create blank chat linked to the project
+    const chat = {
+      id: chatId,
+      user_id: userId,
+      title: data.name,
+      messages: [],
+      metadata: {},
+      project_id: projectId, // Link the project to the chat
+      created_at: now,
+      updated_at: now,
+    };
+
+    await (window as any).electronAPI.storage.saveChat(chat);
+
+    return {
+      project: {
+        ...created,
+        created_at: this.toNumericTimestamp(created.created_at),
+        updated_at: this.toNumericTimestamp(created.updated_at),
+        last_accessed_at: this.toNumericTimestamp(created.last_accessed_at),
+      },
+      chatId,
+    };
+  }
+
+  /**
+   * Import a GitHub project (Electron only)
+   * Clones the repo and creates a new blank chat
+   */
+  static async importGitHubProject(data: {
+    name: string;
+    repoUrl: string;
+    destinationPath: string;
+    branch?: string;
+    token?: string;
+    description?: string;
+  }): Promise<{ project: Project; chatId: string; clonedPath: string }> {
+    if (!this.isElectron()) {
+      throw new Error('Project import is only available in Electron');
+    }
+
+    const userId = await this.getCurrentUserId();
+
+    // Clone repository
+    const cloneResult = await (window as any).electronAPI.projectImport.cloneGitRepository(
+      data.repoUrl,
+      data.destinationPath,
+      {
+        branch: data.branch,
+        token: data.token,
+      }
+    );
+
+    if (!cloneResult.success || !cloneResult.clonedPath) {
+      throw new Error(cloneResult.error || 'Failed to clone repository');
+    }
+
+    const localPath = cloneResult.clonedPath;
+
+    // Create imported project first
+    const projectId = crypto.randomUUID();
+    const chatId = crypto.randomUUID();
+    const now = new Date().toISOString();
+
+    const project = {
+      id: projectId,
+      user_id: userId,
+      chat_id: chatId,
+      name: data.name,
+      description: data.description || null,
+      framework: null,
+      template: null,
+      source_type: 'imported-github' as const,
+      local_path: localPath,
+      git_remote_url: data.repoUrl,
+      status: 'active' as const,
+      total_size_bytes: 0,
+      file_count: 0,
+      created_at: now,
+      updated_at: now,
+      last_accessed_at: now,
+    };
+
+    const created = await (window as any).electronAPI.storage.createProject(project);
+
+    // Create blank chat linked to the project
+    const chat = {
+      id: chatId,
+      user_id: userId,
+      title: data.name,
+      messages: [],
+      metadata: {},
+      project_id: projectId, // Link the project to the chat
+      created_at: now,
+      updated_at: now,
+    };
+
+    await (window as any).electronAPI.storage.saveChat(chat);
+
+    return {
+      project: {
+        ...created,
+        created_at: this.toNumericTimestamp(created.created_at),
+        updated_at: this.toNumericTimestamp(created.updated_at),
+        last_accessed_at: this.toNumericTimestamp(created.last_accessed_at),
+      },
+      chatId,
+      clonedPath: localPath,
+    };
+  }
+
+  /**
+   * Check if project already imported by local path (Electron only)
+   */
+  static async checkDuplicateImport(localPath: string): Promise<{ exists: boolean; project?: Project }> {
+    if (!this.isElectron()) {
+      return { exists: false };
+    }
+
+    try {
+      const userId = await this.getCurrentUserId();
+
+      // Get all projects from local storage
+      const result = await (window as any).electronAPI.storage.listProjects(userId, 'active', 1000, 0);
+      const projects = result.projects || [];
+
+      // Find project with matching local_path
+      const existingProject = projects.find((p: any) => p.local_path === localPath);
+
+      if (existingProject) {
+        return {
+          exists: true,
+          project: {
+            ...existingProject,
+            created_at: this.toNumericTimestamp(existingProject.created_at),
+            updated_at: this.toNumericTimestamp(existingProject.updated_at),
+            last_accessed_at: this.toNumericTimestamp(existingProject.last_accessed_at),
+          },
+        };
+      }
+
+      return { exists: false };
+    } catch (error) {
+      console.error('Error checking duplicate import:', error);
+      return { exists: false };
+    }
   }
 }
 

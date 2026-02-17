@@ -1,4 +1,4 @@
-import type { ActionType, RaxAction, RaxActionData, FileAction, ShellAction, SupabaseAction } from '~/types/actions';
+import type { ActionType, RaxAction, RaxActionData, FileAction, ShellAction, SupabaseAction, WatcherAction } from '~/types/actions';
 import type { RaxArtifactData } from '~/types/artifact';
 import { createScopedLogger } from '~/utils/logger';
 import { unreachable } from '~/utils/unreachable';
@@ -345,7 +345,22 @@ export class StreamingMessageParser {
       content: '',
     };
 
-    if (actionType === 'supabase') {
+    if (actionType === 'watcher') {
+      // Parse watcher action attributes
+      const watcherAction = this.#extractAttribute(actionTag, 'action');
+      const command = this.#extractAttribute(actionTag, 'command');
+      const reason = this.#extractAttribute(actionTag, 'reason');
+      const status = this.#extractAttribute(actionTag, 'status');
+
+      if (!watcherAction) {
+        logger.warn('Watcher action type not specified');
+      }
+
+      (actionAttributes as WatcherAction).action = watcherAction as any;
+      if (command) (actionAttributes as WatcherAction).command = command;
+      if (reason) (actionAttributes as WatcherAction).reason = reason;
+      if (status) (actionAttributes as WatcherAction).status = status as any;
+    } else if (actionType === 'supabase') {
       const operation = this.#extractAttribute(actionTag, 'operation');
 
       if (!operation || !['migration', 'query'].includes(operation)) {
@@ -377,7 +392,7 @@ export class StreamingMessageParser {
       logger.warn(`Unknown action type '${actionType}'`);
     }
 
-    return actionAttributes as FileAction | ShellAction;
+    return actionAttributes as FileAction | ShellAction | WatcherAction;
   }
 
   #extractAttribute(tag: string, attributeName: string): string | undefined {

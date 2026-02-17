@@ -63,7 +63,7 @@ export async function streamText(props: {
   contextFiles?: FileMap;
   summary?: string;
   messageSliceId?: number;
-  chatMode?: 'discuss' | 'build';
+  chatMode?: 'discuss' | 'build' | 'watcher';
   designScheme?: DesignScheme;
 }) {
   const {
@@ -322,7 +322,11 @@ export async function streamText(props: {
       apiKeys,
       providerSettings,
     }),
-    system: chatMode === 'build' ? systemPrompt : discussPrompt(),
+    system: chatMode === 'build' 
+      ? systemPrompt 
+      : chatMode === 'watcher' 
+        ? '' // No system prompt for watcher - it's in the user message
+        : discussPrompt(),
     ...tokenParams,
     messages: convertToCoreMessages(processedMessages as any),
     ...filteredOptions,

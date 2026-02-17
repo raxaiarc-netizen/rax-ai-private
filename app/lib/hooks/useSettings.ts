@@ -24,7 +24,7 @@ import { logStore } from '~/lib/stores/logs';
 import { getLocalStorage, setLocalStorage } from '~/lib/persistence';
 
 export interface Settings {
-  theme: 'light' | 'dark' | 'system';
+  theme: 'dark';
   language: string;
   notifications: boolean;
   eventLogs: boolean;
@@ -82,7 +82,7 @@ export function useSettings(): UseSettingsReturn {
   const [settings, setSettings] = useState<Settings>(() => {
     const storedSettings = getLocalStorage('settings');
     return {
-      theme: storedSettings?.theme || 'system',
+      theme: 'dark', // Always dark theme
       language: storedSettings?.language || 'en',
       notifications: storedSettings?.notifications ?? true,
       eventLogs: storedSettings?.eventLogs ?? true,

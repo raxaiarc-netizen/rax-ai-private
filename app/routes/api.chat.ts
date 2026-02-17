@@ -14,8 +14,9 @@ import { extractPropertiesFromMessage } from '~/lib/.server/llm/utils';
 import type { DesignScheme } from '~/types/design-scheme';
 import { MCPService } from '~/lib/services/mcpService';
 import { StreamRecoveryManager } from '~/lib/.server/llm/stream-recovery';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
 import { CreditService } from '~/lib/db/CreditService';
+import { getAuthenticatedUser } from '~/lib/supabase/auth';
 
 export async function action(args: ActionFunctionArgs) {
   return chatAction(args);
@@ -43,8 +44,8 @@ function parseCookies(cookieHeader: string): Record<string, string> {
 
 async function chatAction({ context, request }: ActionFunctionArgs) {
   const streamRecovery = new StreamRecoveryManager({
-    timeout: 45000,
-    maxRetries: 2,
+    timeout: 25000, // Reduced from 45s to 25s to stay under Cloudflare limits
+    maxRetries: 1, // Reduced retries to prevent timeout
     onTimeout: () => {
       logger.warn('Stream timeout - attempting recovery');
     },
@@ -127,14 +128,57 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
   try {
     const env = context.cloudflare?.env as any;
-    const db = env?.DB;
 
-    // Require authentication and check credits
-    if (!db) {
+    // Authenticate user and check credits (OPTIMIZED with timeout)
+    let userId: string;
+    let creditService;
+    let supabaseClient;
+    
+    try {
+      // Add timeout to auth check (5 seconds max)
+      const authPromise = Promise.race([
+        (async () => {
+          const { supabase: sb } = createSupabaseServerClient(request, env);
+          supabaseClient = sb;
+          return await getAuthenticatedUser(sb);
+        })(),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Authentication timeout')), 5000)
+        ),
+      ]) as Promise<any>;
+
+      const authData = await authPromise;
+
+      if (!authData || !authData.user) {
+        logger.warn('Authentication failed: No user session');
+        return new Response(
+          JSON.stringify({
+            error: true,
+            message: 'Authentication required',
+            statusCode: 401,
+          }),
+          {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      userId = authData.user.id;
+      creditService = new CreditService(supabaseClient);
+    } catch (authException: any) {
+      // Only extract message to avoid circular references
+      const safeErrorMessage = typeof authException === 'object' && authException !== null 
+        ? (authException.message || 'Unknown authentication error')
+        : 'Authentication service error';
+      
+      logger.error('Authentication exception:', safeErrorMessage);
       return new Response(
         JSON.stringify({
           error: true,
-          message: 'Database not configured',
+          message: safeErrorMessage.includes('timeout') 
+            ? 'Authentication service timeout. Please try again.' 
+            : 'Authentication service error',
           statusCode: 500,
         }),
         {
@@ -144,60 +188,55 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
       );
     }
 
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return new Response(
-        JSON.stringify({
-          error: true,
-          message: 'Authentication required. Please sign in to continue.',
-          statusCode: 401,
-          requiresAuth: true,
+    // Check and deduct credits (OPTIMIZED - single atomic operation with timeout)
+    try {
+      // Add timeout to credit operations (3 seconds max)
+      const creditPromise = Promise.race([
+        creditService.deductCredits(userId, 1, 'chat_message', {
+          messageCount: messages.length,
+          timestamp: new Date().toISOString(),
         }),
-        {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-          statusText: 'Unauthorized',
-        },
-      );
-    }
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Credit operation timeout')), 3000)
+        ),
+      ]) as Promise<boolean>;
 
-    const { user } = sessionData;
-    const creditService = new CreditService(db);
+      const deducted = await creditPromise;
 
-    // Check and reset daily credits if needed
-    await creditService.checkAndResetDailyCredits(user.id);
+      if (!deducted) {
+        // Check if it's insufficient credits or other error
+        const hasCredits = await creditService.hasCredits(userId, 1);
+        
+        return new Response(
+          JSON.stringify({
+            error: true,
+            message: hasCredits 
+              ? 'Failed to deduct credits. Please try again.' 
+              : 'Insufficient credits. Please purchase more credits to continue.',
+            statusCode: hasCredits ? 500 : 402,
+            code: hasCredits ? 'DEDUCTION_FAILED' : 'INSUFFICIENT_CREDITS',
+          }),
+          {
+            status: hasCredits ? 500 : 402,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
 
-    // Check if user has credits
-    const hasCredits = await creditService.hasCredits(user.id, 1);
-
-    if (!hasCredits) {
+      logger.info(`Credit deducted for user ${userId}`);
+    } catch (creditException: any) {
+      // Only extract message to avoid circular references
+      const safeErrorMessage = typeof creditException === 'object' && creditException !== null
+        ? (creditException.message || 'Unknown credit error')
+        : 'Credit service error';
+        
+      logger.error('Credit service exception:', safeErrorMessage);
       return new Response(
         JSON.stringify({
           error: true,
-          message: 'Insufficient credits. Please purchase more credits to continue.',
-          statusCode: 402,
-          requiresPayment: true,
-        }),
-        {
-          status: 402,
-          headers: { 'Content-Type': 'application/json' },
-          statusText: 'Payment Required',
-        },
-      );
-    }
-
-    // Deduct 1 credit for this message
-    const deducted = await creditService.deductCredits(user.id, 1, 'chat_message', {
-      messageCount: messages.length,
-      chatMode,
-    });
-
-    if (!deducted) {
-      return new Response(
-        JSON.stringify({
-          error: true,
-          message: 'Failed to deduct credits. Please try again.',
+          message: safeErrorMessage.includes('timeout')
+            ? 'Credit service timeout. Please try again.'
+            : 'Credit service error',
           statusCode: 500,
         }),
         {
@@ -206,8 +245,6 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
         },
       );
     }
-
-    logger.info(`Credit deducted for user ${user.id}`);
 
     const mcpService = MCPService.getInstance();
     const totalMessageContent = messages.reduce((acc, message) => acc + message.content, '');
@@ -232,6 +269,7 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
 
         if (filePaths.length > 0 && contextOptimization) {
           logger.debug('Generating Chat Summary');
+          
           dataStream.writeData({
             type: 'progress',
             label: 'summary',
@@ -553,14 +591,20 @@ async function chatAction({ context, request }: ActionFunctionArgs) {
       },
     });
   } catch (error: any) {
-    logger.error(error);
+    // Safely extract error properties to avoid circular reference issues
+    const errorMessage = error?.message || 'An unexpected error occurred';
+    const errorStatusCode = error?.statusCode || 500;
+    const errorIsRetryable = error?.isRetryable !== false;
+    const errorProvider = error?.provider || 'unknown';
+    
+    logger.error('Chat error:', errorMessage);
 
     const errorResponse = {
       error: true,
-      message: error.message || 'An unexpected error occurred',
-      statusCode: error.statusCode || 500,
-      isRetryable: error.isRetryable !== false, // Default to retryable unless explicitly false
-      provider: error.provider || 'unknown',
+      message: errorMessage,
+      statusCode: errorStatusCode,
+      isRetryable: errorIsRetryable,
+      provider: errorProvider,
     };
 
     if (error.message?.includes('API key')) {

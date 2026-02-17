@@ -1,40 +1,39 @@
 /**
- * API endpoint to get, update, or delete a project
+ * Get, update, or delete a project
  */
 import { type ActionFunctionArgs, type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { ProjectService } from '~/lib/db/ProjectService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
 
 export async function loader({ request, context, params }: LoaderFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
     const { projectId } = params;
-
     if (!projectId) {
       return json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
+    const projectService = new ProjectService(supabase);
     const project = await projectService.getProjectById(projectId, user.id);
 
     if (!project) {
-      return json({ error: 'Project not found' }, { status: 404 });
+      return json(
+        { error: 'Project not found' },
+        { status: 404, headers: Object.fromEntries(headers) },
+      );
     }
 
-    return json({ project });
+    return json(
+      {
+        project,
+      },
+      { headers: Object.fromEntries(headers) },
+    );
   } catch (error: any) {
     console.error('Get project error:', error);
     return json({ error: error.message || 'Failed to get project' }, { status: 500 });
@@ -44,65 +43,49 @@ export async function loader({ request, context, params }: LoaderFunctionArgs) {
 export async function action({ request, context, params }: ActionFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
     const { projectId } = params;
-
     if (!projectId) {
       return json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
+    const projectService = new ProjectService(supabase);
 
     // Handle DELETE
     if (request.method === 'DELETE') {
-      const url = new URL(request.url);
-      const hard = url.searchParams.get('hard') === 'true';
+      const success = await projectService.deleteProject(projectId, user.id);
 
-      if (hard) {
-        const files = await projectService.hardDeleteProject(projectId, user.id);
-
-        // Delete files from R2
-        const r2 = env.PROJECT_FILES as R2Bucket;
-        if (r2) {
-          await Promise.all(files.map((file) => r2.delete(file.r2_key)));
-        }
-
-        return json({ success: true, message: 'Project permanently deleted' });
-      } else {
-        await projectService.deleteProject(projectId, user.id);
-        return json({ success: true, message: 'Project deleted' });
+      if (!success) {
+        return json(
+          { error: 'Failed to delete project' },
+          { status: 500, headers: Object.fromEntries(headers) },
+        );
       }
+
+      return json(
+        {
+          success: true,
+        },
+        { headers: Object.fromEntries(headers) },
+      );
     }
 
-    // Handle PUT/PATCH (update)
-    if (request.method === 'PUT' || request.method === 'PATCH') {
-      const { name, description, framework, status } = await request.json<{
-        name?: string;
-        description?: string;
-        framework?: string;
-        status?: 'active' | 'archived' | 'deleted';
-      }>();
+    // Handle PATCH/PUT (update)
+    if (request.method === 'PATCH' || request.method === 'PUT') {
+      const updates = await request.json();
 
-      await projectService.updateProject(projectId, user.id, {
-        name,
-        description,
-        framework,
-        status,
-      });
+      const project = await projectService.updateProject(projectId, user.id, updates);
 
-      return json({ success: true, message: 'Project updated' });
+      return json(
+        {
+          success: true,
+          project,
+        },
+        { headers: Object.fromEntries(headers) },
+      );
     }
 
     return json({ error: 'Method not allowed' }, { status: 405 });
@@ -111,4 +94,3 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
     return json({ error: error.message || 'Failed to perform action' }, { status: 500 });
   }
 }
-

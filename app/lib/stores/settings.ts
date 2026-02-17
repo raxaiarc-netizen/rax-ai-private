@@ -3,7 +3,6 @@ import { PROVIDER_LIST } from '~/utils/constants';
 import type { IProviderConfig } from '~/types/model';
 import type { TabVisibilityConfig, TabWindowConfig, UserTabConfig } from '~/components/@settings/core/types';
 import { DEFAULT_TAB_CONFIG } from '~/components/@settings/core/constants';
-import { toggleTheme } from './theme';
 import { create } from 'zustand';
 
 export interface Shortcut {
@@ -19,26 +18,13 @@ export interface Shortcut {
 }
 
 export interface Shortcuts {
-  toggleTheme: Shortcut;
   toggleTerminal: Shortcut;
 }
 
-export const URL_CONFIGURABLE_PROVIDERS = ['Ollama', 'LMStudio', 'OpenAILike'];
-export const LOCAL_PROVIDERS = ['OpenAILike', 'LMStudio', 'Ollama'];
-
 export type ProviderSetting = Record<string, IProviderConfig>;
 
-// Simplified shortcuts store with only theme toggle
+// Simplified shortcuts store
 export const shortcutsStore = map<Shortcuts>({
-  toggleTheme: {
-    key: 'd',
-    metaKey: true,
-    altKey: true,
-    shiftKey: true,
-    action: () => toggleTheme(),
-    description: 'Toggle theme',
-    isPreventDefault: true,
-  },
   toggleTerminal: {
     key: '`',
     ctrlOrMetaKey: true,
@@ -64,22 +50,9 @@ interface ConfiguredProvider {
   configMethod: 'environment' | 'none';
 }
 
-// Fetch configured providers from server
+// No longer needed - removed configured providers API
 const fetchConfiguredProviders = async (): Promise<ConfiguredProvider[]> => {
-  try {
-    const response = await fetch('/api/configured-providers');
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as { providers?: ConfiguredProvider[] };
-
-    return data.providers || [];
-  } catch (error) {
-    console.error('Error fetching configured providers:', error);
-    return [];
-  }
+  return [];
 };
 
 // Initialize provider settings from both localStorage and server-detected configuration
@@ -91,8 +64,8 @@ const getInitialProviderSettings = (): ProviderSetting => {
     initialSettings[provider.name] = {
       ...provider,
       settings: {
-        // Local providers should be disabled by default
-        enabled: !LOCAL_PROVIDERS.includes(provider.name),
+        // All providers enabled by default
+        enabled: true,
       },
     };
   });
@@ -137,7 +110,7 @@ const autoEnableConfiguredProviders = async () => {
     let hasChanges = false;
 
     configuredProviders.forEach(({ name, isConfigured, configMethod }) => {
-      if (isConfigured && configMethod === 'environment' && LOCAL_PROVIDERS.includes(name)) {
+      if (isConfigured && configMethod === 'environment') {
         const currentProvider = currentSettings[name];
 
         if (currentProvider) {
@@ -216,8 +189,8 @@ export const updateProviderSettings = (provider: string, settings: ProviderSetti
   const allSettings = providersStore.get();
   localStorage.setItem(PROVIDER_SETTINGS_KEY, JSON.stringify(allSettings));
 
-  // If this is a local provider, update the auto-enabled tracking
-  if (LOCAL_PROVIDERS.includes(provider) && updatedProvider.settings.enabled !== undefined) {
+  // Update the auto-enabled tracking
+  if (updatedProvider.settings.enabled !== undefined) {
     updateAutoEnabledTracking(provider, updatedProvider.settings.enabled);
   }
 };

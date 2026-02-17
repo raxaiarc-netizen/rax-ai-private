@@ -8,16 +8,20 @@ import { unreachable } from '~/utils/unreachable';
 import { EditorStore } from './editor';
 import { FilesStore, type FileMap } from './files';
 import { PreviewsStore } from './previews';
+import { NativePreviewsStore } from './previews-native';
 import { TerminalStore } from './terminal';
+import { IS_ELECTRON } from '~/lib/runtime/factory';
 import JSZip from 'jszip';
 import fileSaver from 'file-saver';
 import { Octokit, type RestEndpointMethodTypes } from '@octokit/rest';
 import { path } from '~/utils/path';
+import { WORK_DIR } from '~/utils/constants';
 import { extractRelativePath } from '~/utils/diff';
 import { description } from '~/lib/persistence';
 import Cookies from 'js-cookie';
 import { createSampler } from '~/utils/sampler';
-import type { ActionAlert, DeployAlert, SupabaseAlert } from '~/types/actions';
+import type { ActionAlert, DeployAlert, SupabaseAlert, WatcherAlert } from '~/types/actions';
+import type { WatcherStatus } from '~/types/watcher';
 import * as deploymentIntegration from '~/lib/integrations/deploymentIntegration';
 
 const { saveAs } = fileSaver;
@@ -26,28 +30,29 @@ export interface ArtifactState {
   id: string;
   title: string;
   type?: string;
-  closed: boolean;
   runner: ActionRunner;
 }
 
-export type ArtifactUpdateState = Pick<ArtifactState, 'title' | 'closed'>;
+export type ArtifactUpdateState = Pick<ArtifactState, 'title'>;
 
 type Artifacts = MapStore<Record<string, ArtifactState>>;
 
-export type WorkbenchViewType = 'code' | 'diff' | 'preview';
+export type WorkbenchViewType = 'terminal' | 'code' | 'diff' | 'preview';
 
 export class WorkbenchStore {
-  #previewsStore = new PreviewsStore(webcontainer);
-  #filesStore = new FilesStore(webcontainer);
+  #previewsStore: PreviewsStore | NativePreviewsStore;
+  #nativePreviewsStore: NativePreviewsStore | null = null;
+  #filesStore = new FilesStore();
   #editorStore = new EditorStore(this.#filesStore);
-  #terminalStore = new TerminalStore(webcontainer);
+  #terminalStore = new TerminalStore();
+  #sendMessageToChat?: (message: string) => void;
 
   #reloadedMessages = new Set<string>();
 
   artifacts: Artifacts = import.meta.hot?.data.artifacts ?? map({});
 
   showWorkbench: WritableAtom<boolean> = import.meta.hot?.data.showWorkbench ?? atom(false);
-  currentView: WritableAtom<WorkbenchViewType> = import.meta.hot?.data.currentView ?? atom('code');
+  currentView: WritableAtom<WorkbenchViewType> = import.meta.hot?.data.currentView ?? atom('preview');
   unsavedFiles: WritableAtom<Set<string>> = import.meta.hot?.data.unsavedFiles ?? atom(new Set<string>());
   actionAlert: WritableAtom<ActionAlert | undefined> =
     import.meta.hot?.data.actionAlert ?? atom<ActionAlert | undefined>(undefined);
@@ -55,10 +60,24 @@ export class WorkbenchStore {
     import.meta.hot?.data.supabaseAlert ?? atom<SupabaseAlert | undefined>(undefined);
   deployAlert: WritableAtom<DeployAlert | undefined> =
     import.meta.hot?.data.deployAlert ?? atom<DeployAlert | undefined>(undefined);
+  watcherAlert: WritableAtom<WatcherAlert | undefined> =
+    import.meta.hot?.data.watcherAlert ?? atom<WatcherAlert | undefined>(undefined);
+  watcherStatus: WritableAtom<WatcherStatus | undefined> =
+    import.meta.hot?.data.watcherStatus ?? atom<WatcherStatus | undefined>(undefined);
   modifiedFiles = new Set<string>();
   artifactIdList: string[] = [];
   #globalExecutionQueue = Promise.resolve();
   constructor() {
+    // Initialize the correct preview store based on environment
+    if (IS_ELECTRON) {
+      this.#nativePreviewsStore = new NativePreviewsStore();
+      this.#previewsStore = this.#nativePreviewsStore;
+      console.log('[WorkbenchStore] Using NativePreviewsStore for Electron');
+    } else {
+      this.#previewsStore = new PreviewsStore(webcontainer);
+      console.log('[WorkbenchStore] Using WebContainer PreviewsStore');
+    }
+
     if (import.meta.hot) {
       import.meta.hot.data.artifacts = this.artifacts;
       import.meta.hot.data.unsavedFiles = this.unsavedFiles;
@@ -67,6 +86,8 @@ export class WorkbenchStore {
       import.meta.hot.data.actionAlert = this.actionAlert;
       import.meta.hot.data.supabaseAlert = this.supabaseAlert;
       import.meta.hot.data.deployAlert = this.deployAlert;
+      import.meta.hot.data.watcherAlert = this.watcherAlert;
+      import.meta.hot.data.watcherStatus = this.watcherStatus;
 
       // Ensure binary files are properly preserved across hot reloads
       const filesMap = this.files.get();
@@ -88,8 +109,66 @@ export class WorkbenchStore {
     return this.#previewsStore.previews;
   }
 
+  /**
+   * Start native preview port polling (Electron only)
+   */
+  startNativePreviewPolling() {
+    if (this.#nativePreviewsStore) {
+      this.#nativePreviewsStore.startPolling();
+    }
+  }
+
+  /**
+   * Stop native preview port polling (Electron only)
+   */
+  stopNativePreviewPolling() {
+    if (this.#nativePreviewsStore) {
+      this.#nativePreviewsStore.stopPolling();
+    }
+  }
+
+  /**
+   * Refresh all previews (works for both WebContainer and Electron)
+   * Safe to call from any context (not a React hook)
+   */
+  refreshAllPreviews() {
+    const store = this.#previewsStore as any;
+    if (typeof store?.refreshAllPreviews === 'function') {
+      store.refreshAllPreviews();
+    } else if (typeof store?.refreshPreview === 'function') {
+      // Fallback for PreviewsStore which uses per-preview refresh
+      const previews = store.previews?.get() || [];
+      for (const preview of previews) {
+        store.refreshPreview(preview.port.toString());
+      }
+    }
+  }
+
+  /**
+   * Manually add a port to native previews (Electron only)
+   */
+  addNativePreviewPort(port: number) {
+    if (this.#nativePreviewsStore) {
+      this.#nativePreviewsStore.addPort(port);
+    }
+  }
+
   get files() {
     return this.#filesStore.files;
+  }
+
+  /**
+   * Load files from cloud storage (R2) for a project/chat
+   */
+  async loadFilesFromCloud(projectId: string): Promise<void> {
+    return this.#filesStore.loadFromCloud(projectId);
+  }
+
+  /**
+   * Load files from native filesystem (Electron only)
+   */
+  async loadFilesFromNativeFilesystem(workingDir: string): Promise<void> {
+    return this.#filesStore.loadFromNativeFilesystem(workingDir);
   }
 
   get currentDocument(): ReadableAtom<EditorDocument | undefined> {
@@ -137,6 +216,22 @@ export class WorkbenchStore {
     this.deployAlert.set(undefined);
   }
 
+  get WatcherAlert() {
+    return this.watcherAlert;
+  }
+
+  clearWatcherAlert() {
+    this.watcherAlert.set(undefined);
+  }
+
+  get WatcherStatus() {
+    return this.watcherStatus;
+  }
+
+  setWatcherStatus(status: WatcherStatus | undefined) {
+    this.watcherStatus.set(status);
+  }
+
   toggleTerminal(value?: boolean) {
     this.#terminalStore.toggleTerminal(value);
   }
@@ -146,11 +241,6 @@ export class WorkbenchStore {
   }
   attachRaxTerminal(terminal: ITerminal) {
     this.#terminalStore.attachRaxTerminal(terminal);
-    
-    // Set up callback to switch to preview when dev server starts
-    this.raxTerminal.onDevServerStart = () => {
-      this.currentView.set('preview');
-    };
   }
 
   detachTerminal(terminal: ITerminal) {
@@ -307,14 +397,14 @@ export class WorkbenchStore {
   initializeProjectDeployment(projectId: string) {
     try {
       deploymentIntegration.initializeDeployment(projectId);
-      
+
       // Create initial deployment with current files
       const files = this.files.get();
       const packageJson = files['package.json'];
       const deps = packageJson && packageJson.type === 'file' && !packageJson.isBinary
         ? deploymentIntegration.extractDependencies(packageJson.content)
         : undefined;
-      
+
       deploymentIntegration.createInitialDeployment(files, deps);
     } catch (error) {
       console.error('Failed to initialize deployment:', error);
@@ -511,10 +601,8 @@ export class WorkbenchStore {
     this.artifacts.setKey(id, {
       id,
       title,
-      closed: false,
       type,
       runner: new ActionRunner(
-        webcontainer,
         () => this.raxTerminal,
         (alert) => {
           if (this.#reloadedMessages.has(messageId)) {
@@ -537,14 +625,46 @@ export class WorkbenchStore {
 
           this.deployAlert.set(alert);
         },
+        (alert) => {
+          if (this.#reloadedMessages.has(messageId)) {
+            return;
+          }
+
+          this.watcherAlert.set(alert);
+        },
+        (status) => {
+          // Update watcher status in workbench store for UI display
+          this.watcherStatus.set(status);
+        },
         (show: boolean) => {
           this.toggleTerminal(show);
         },
         (view: 'code' | 'preview' | 'diff') => {
           this.currentView.set(view);
         },
+        (message: string) => {
+          // Send error message to chat
+          if (this.#sendMessageToChat) {
+            this.#sendMessageToChat(message);
+          }
+        },
       ),
     });
+  }
+
+  /**
+   * Set the callback for sending messages to chat
+   * Called by Chat component on initialization
+   */
+  setSendMessageCallback(callback: (message: string) => void) {
+    this.#sendMessageToChat = callback;
+  }
+
+  /**
+   * Clear the send message callback
+   */
+  clearSendMessageCallback() {
+    this.#sendMessageToChat = undefined;
   }
 
   updateArtifact({ artifactId }: ArtifactCallbackData, state: Partial<ArtifactUpdateState>) {
@@ -561,12 +681,9 @@ export class WorkbenchStore {
     this.artifacts.setKey(artifactId, { ...artifact, ...state });
   }
   addAction(data: ActionCallbackData) {
-    // this._addAction(data);
-
-    this.addToExecutionQueue(() => this._addAction(data));
-  }
-  async _addAction(data: ActionCallbackData) {
-    const { artifactId } = data;
+    // FIXED: Add actions immediately so they show in the UI, don't wait for execution queue
+    // This ensures the artifact displays processing steps right away
+    const { artifactId, messageId } = data;
 
     const artifact = this.#getArtifact(artifactId);
 
@@ -574,7 +691,19 @@ export class WorkbenchStore {
       unreachable('Artifact not found');
     }
 
-    return artifact.runner.addAction(data);
+    // Add the action to the runner immediately (synchronous)
+    artifact.runner.addAction(data);
+
+    // REMOVED: Auto-completion for reloaded messages
+    // This was preventing the blue glowing dot from showing during active file writes
+    // Actions should only be marked as complete when they actually finish executing,
+    // not when they're added to the UI
+  }
+
+  // Legacy async version - kept for backwards compatibility but no longer used
+  async _addAction(data: ActionCallbackData) {
+    // This method is deprecated - addAction now handles everything synchronously
+    this.addAction(data);
   }
 
   runAction(data: ActionCallbackData, isStreaming: boolean = false) {
@@ -585,7 +714,7 @@ export class WorkbenchStore {
     }
   }
   async _runAction(data: ActionCallbackData, isStreaming: boolean = false) {
-    const { artifactId } = data;
+    const { artifactId, messageId } = data;
 
     const artifact = this.#getArtifact(artifactId);
 
@@ -599,9 +728,27 @@ export class WorkbenchStore {
       return;
     }
 
+    // REMOVED: Auto-skip/complete logic for reloaded messages
+    // This was preventing the blue glowing dot from showing during active file writes
+    // Let actions run normally and complete when they actually finish
+
+    // ALWAYS call runAction first to set status to 'running' (blue glow!)
+    await artifact.runner.runAction(data, isStreaming);
+
     if (data.action.type === 'file') {
-      const wc = await webcontainer;
-      const fullPath = path.join(wc.workdir, data.action.filePath);
+      let fullPath: string;
+
+      if (IS_ELECTRON) {
+        // In Electron/native mode, construct path using WORK_DIR prefix
+        // data.action.filePath is already the full store path (e.g., /home/project/src/index.css)
+        fullPath = data.action.filePath.startsWith(WORK_DIR)
+          ? data.action.filePath
+          : path.join(WORK_DIR, data.action.filePath);
+      } else {
+        // WebContainer mode: use workdir from webcontainer
+        const wc = await webcontainer;
+        fullPath = path.join(wc!.workdir, data.action.filePath);
+      }
 
       /*
        * For scoped locks, we would need to implement diff checking here
@@ -613,16 +760,6 @@ export class WorkbenchStore {
         this.setSelectedFile(fullPath);
       }
 
-      if (this.currentView.value !== 'code') {
-        this.currentView.set('code');
-      }
-
-      const doc = this.#editorStore.documents.get()[fullPath];
-
-      if (!doc) {
-        await artifact.runner.runAction(data, isStreaming);
-      }
-
       this.#editorStore.updateFile(fullPath, data.action.content);
 
       if (!isStreaming && data.action.content) {
@@ -630,11 +767,8 @@ export class WorkbenchStore {
       }
 
       if (!isStreaming) {
-        await artifact.runner.runAction(data);
         this.resetAllFileModifications();
       }
-    } else {
-      await artifact.runner.runAction(data);
     }
   }
 

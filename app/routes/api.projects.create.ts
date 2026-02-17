@@ -1,9 +1,10 @@
 /**
- * API endpoint to create a new project
+ * Create a new project
  */
 import { type ActionFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { ProjectService } from '~/lib/db/ProjectService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
 
 export async function action({ request, context }: ActionFunctionArgs) {
   if (request.method !== 'POST') {
@@ -12,50 +13,33 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    // Get current session
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
-    const { name, description, framework, template, chatId } = await request.json<{
-      name: string;
-      description?: string;
-      framework?: string;
-      template?: string;
-      chatId?: string;
-    }>();
+    const { name, description, framework, template, chatId } = await request.json();
 
     if (!name) {
       return json({ error: 'Project name is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
-
-    const project = await projectService.createProject({
-      userId: user.id,
-      chatId,
-      name,
+    const projectService = new ProjectService(supabase);
+    const project = await projectService.createProject(user.id, name, {
       description,
       framework,
       template,
+      chatId,
     });
 
-    return json({
+    return json(
+      {
       success: true,
       project,
-    });
+      },
+      { headers: Object.fromEntries(headers) },
+    );
   } catch (error: any) {
     console.error('Create project error:', error);
     return json({ error: error.message || 'Failed to create project' }, { status: 500 });
   }
 }
-

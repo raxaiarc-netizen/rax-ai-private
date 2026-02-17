@@ -46,7 +46,8 @@ export const Markdown = memo(
             }
 
             // Render artifact - it will return null if title is empty (no wrapper div will be rendered)
-            return <Artifact messageId={messageId} artifactId={artifactId} />;
+            // Note: messageId is kept for future use (e.g., message-specific actions)
+            return <Artifact artifactId={artifactId} />;
           }
 
           if (className?.includes('__raxSelectedElement__')) {
@@ -91,6 +92,20 @@ export const Markdown = memo(
 
           if (className?.includes('__raxDevPlan__')) {
             return <DevelopmentPlanCard>{children}</DevelopmentPlanCard>;
+          }
+
+          if (className?.includes('__raxWatcher__')) {
+            // Render WatcherCard using workbench store status
+            const WatcherCardRenderer = () => {
+              const watcherStatus = useStore(workbenchStore.WatcherStatus);
+              // Show watcher card for any non-idle state (including stopped/success to show final result)
+              if (!watcherStatus) {
+                return null;
+              }
+              return <WatcherCard status={watcherStatus} />;
+            };
+            
+            return <WatcherCardRenderer />;
           }
 
           if (className?.includes('__raxQuickAction__') || dataProps?.dataRaxQuickAction) {
@@ -194,7 +209,9 @@ export const Markdown = memo(
             );
           }
 
-          return <button {...props}>{children}</button>;
+          // Convert non-quick-action buttons to divs to prevent nesting issues
+          // Buttons in markdown content should be rendered as styled divs instead
+          return <span role="button" tabIndex={0} className="inline-block" {...props}>{children}</span>;
         },
       } satisfies Components;
     }, []);

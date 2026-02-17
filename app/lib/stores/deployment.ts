@@ -5,6 +5,17 @@ import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('DeploymentStore');
 
+interface CloudflareDeployment {
+  appId: string;
+  subdomain: string;
+  url: string;
+  frontendUrl: string;
+  deploymentId: string;
+  deployedAt: string;
+  hasBackend: boolean;
+  envVarCount: number;
+}
+
 export class DeploymentStore {
   versions: MapStore<Record<string, DeploymentVersion>> = map({});
   currentVersionId: WritableAtom<string | undefined> = atom(undefined);
@@ -12,6 +23,11 @@ export class DeploymentStore {
   deploymentStatus: WritableAtom<DeploymentStatus | undefined> = atom(undefined);
   isDeploying: WritableAtom<boolean> = atom(false);
   serviceAvailable: WritableAtom<boolean> = atom(true); // Track if deployment service is available
+  
+  // Cloudflare deployment state
+  cloudflareDeployments: MapStore<Record<string, CloudflareDeployment>> = map({});
+  currentCloudflareDeployment: WritableAtom<CloudflareDeployment | undefined> = atom(undefined);
+  isDeployingToCloudflare: WritableAtom<boolean> = atom(false);
 
   private wsConnection?: WebSocket;
 
@@ -22,8 +38,6 @@ export class DeploymentStore {
     const versionId = this.generateVersionId();
     this.currentProjectId.set(projectId);
     this.currentVersionId.set(versionId);
-    
-    logger.info('Initialized deployment', { projectId, versionId });
     
     return versionId;
   }
@@ -44,13 +58,11 @@ export class DeploymentStore {
     try {
       // Check if service is enabled and available before attempting deployment
       if (!deploymentService.isEnabled()) {
-        logger.debug('Deployment service not enabled, skipping deployment');
         this.serviceAvailable.set(false);
         throw new Error('Deployment service not configured');
       }
       
       if (!this.serviceAvailable.get()) {
-        logger.debug('Deployment service not available, skipping deployment');
         throw new Error('Deployment service not configured');
       }
 
@@ -68,7 +80,7 @@ export class DeploymentStore {
         projectId,
         files: deploymentFiles,
         dependencies,
-        buildCommand: 'npm run build',
+        buildCommand: 'pnpm run build',
         outputDir: 'dist',
       });
 
@@ -87,9 +99,10 @@ export class DeploymentStore {
     } catch (error: any) {
       // Mark service as unavailable on 401 errors
       if (error.message?.includes('401') || error.message?.includes('Unauthorized')) {
-        logger.debug('Deployment service returned 401, marking as unavailable');
         this.serviceAvailable.set(false);
-      } else {
+      }
+      // Silently fail for "service not configured" errors
+      if (!error.message?.includes('Deployment service not configured')) {
         logger.error('Failed to create deployment', error);
       }
       throw error;
@@ -186,6 +199,40 @@ export class DeploymentStore {
 
     const version = this.versions.get()[versionId];
     return version?.url;
+  }
+
+  /**
+   * Set Cloudflare deployment info
+   */
+  setCloudflareDeployment(deployment: CloudflareDeployment) {
+    this.cloudflareDeployments.setKey(deployment.appId, deployment);
+    this.currentCloudflareDeployment.set(deployment);
+    logger.info('Cloudflare deployment saved', { 
+      appId: deployment.appId,
+      subdomain: deployment.subdomain,
+      url: deployment.url,
+    });
+  }
+
+  /**
+   * Get Cloudflare deployment by app ID
+   */
+  getCloudflareDeployment(appId: string): CloudflareDeployment | undefined {
+    return this.cloudflareDeployments.get()[appId];
+  }
+
+  /**
+   * Get current Cloudflare deployment URL
+   */
+  getCurrentCloudflareUrl(): string | undefined {
+    return this.currentCloudflareDeployment.get()?.url;
+  }
+
+  /**
+   * Clear current Cloudflare deployment
+   */
+  clearCloudflareDeployment() {
+    this.currentCloudflareDeployment.set(undefined);
   }
 
   /**

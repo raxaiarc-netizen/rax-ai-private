@@ -1,5 +1,5 @@
 import { LLMManager } from '~/lib/modules/llm/manager';
-import type { Template } from '~/types/template';
+import type { Template, TemplateCategory } from '~/types/template';
 
 export const WORK_DIR_NAME = 'project';
 export const WORK_DIR = `/home/${WORK_DIR_NAME}`;
@@ -41,122 +41,37 @@ PROVIDER_LIST.forEach((provider) => {
 //
 // See TEMPLATES_GUIDE.md for detailed setup instructions
 // ============================================================================
-export const USE_LOCAL_TEMPLATES = true;  // Set to true to enable local templates
+export const USE_LOCAL_TEMPLATES = false;  // Set to true to enable local templates
 export const LOCAL_TEMPLATES_PATH = '/templates';
+
+// Templates Configuration
+export const TEMPLATES_CONFIG = {
+  GITHUB_ORG: 'aaceneel',
+  CACHE_TTL_MS: 5 * 60 * 1000, // 5 minutes
+  METADATA_FILE_PATH: '.rax/metadata.json',
+  AUTO_PARSE_ENV_FILE: '.env.example',
+};
+
+export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
+  { id: 'all', name: 'All Templates', description: 'Browse all available templates' },
+  { id: 'saas', name: 'SaaS', description: 'Software as a Service applications', icon: 'i-rax:rocket' },
+  { id: 'ecommerce', name: 'E-commerce', description: 'Online stores and shopping carts', icon: 'i-rax:shopping-cart' },
+  { id: 'blog', name: 'Blog', description: 'Content management and blogging platforms', icon: 'i-rax:blog' },
+  { id: 'landing', name: 'Landing Page', description: 'Marketing and product landing pages', icon: 'i-rax:landing' },
+  { id: 'dashboard', name: 'Dashboard', description: 'Admin panels and analytics dashboards', icon: 'i-rax:dashboard' },
+  { id: 'api', name: 'API', description: 'RESTful APIs and backend services', icon: 'i-rax:api' },
+  { id: 'fullstack', name: 'Full-stack', description: 'Complete frontend + backend applications', icon: 'i-rax:fullstack' },
+];
 
 // starter Templates
 
 export const STARTER_TEMPLATES: Template[] = [
   {
-    name: 'Expo App',
-    label: 'Expo App',
-    description: 'Expo starter template for building cross-platform mobile apps',
-    githubRepo: 'xKevIsDev/bolt-expo-template',
-    tags: ['mobile', 'expo', 'mobile-app', 'android', 'iphone'],
-    icon: 'i-rax:expo',
-  },
-  {
-    name: 'Basic Astro',
-    label: 'Astro Basic',
-    description: 'Lightweight Astro starter template for building fast static websites',
-    githubRepo: 'xKevIsDev/bolt-astro-basic-template',
-    tags: ['astro', 'blog', 'performance'],
-    icon: 'i-rax:astro',
-  },
-  {
-    name: 'NextJS Shadcn',
-    label: 'Next.js with shadcn/ui',
-    description: 'Next.js starter fullstack template integrated with shadcn/ui components and styling system',
-    githubRepo: 'xKevIsDev/bolt-nextjs-shadcn-template',
-    tags: ['nextjs', 'react', 'typescript', 'shadcn', 'tailwind'],
-    icon: 'i-rax:nextjs',
-  },
-  {
-    name: 'Vite Shadcn',
-    label: 'Vite with shadcn/ui',
-    description: 'Vite starter fullstack template integrated with shadcn/ui components and styling system',
-    githubRepo: 'xKevIsDev/vite-shadcn',
-    tags: ['vite', 'react', 'typescript', 'shadcn', 'tailwind'],
-    icon: 'i-rax:shadcn',
-  },
-  {
-    name: 'Qwik Typescript',
-    label: 'Qwik TypeScript',
-    description: 'Qwik framework starter with TypeScript for building resumable applications',
-    githubRepo: 'xKevIsDev/bolt-qwik-ts-template',
-    tags: ['qwik', 'typescript', 'performance', 'resumable'],
-    icon: 'i-rax:qwik',
-  },
-  {
-    name: 'Remix Typescript',
-    label: 'Remix TypeScript',
-    description: 'Remix framework starter with TypeScript for full-stack web applications',
-    githubRepo: 'xKevIsDev/bolt-remix-ts-template',
-    tags: ['remix', 'typescript', 'fullstack', 'react'],
-    icon: 'i-rax:remix',
-  },
-  {
-    name: 'Slidev',
-    label: 'Slidev Presentation',
-    description: 'Slidev starter template for creating developer-friendly presentations using Markdown',
-    githubRepo: 'xKevIsDev/bolt-slidev-template',
-    tags: ['slidev', 'presentation', 'markdown'],
-    icon: 'i-rax:slidev',
-  },
-  {
-    name: 'Sveltekit',
-    label: 'SvelteKit',
-    description: 'SvelteKit starter template for building fast, efficient web applications',
-    githubRepo: 'bolt-sveltekit-template',
-    tags: ['svelte', 'sveltekit', 'typescript'],
-    icon: 'i-rax:svelte',
-  },
-  {
-    name: 'Vanilla Vite',
-    label: 'Vanilla + Vite',
-    description: 'Minimal Vite starter template for vanilla JavaScript projects',
-    githubRepo: 'xKevIsDev/vanilla-vite-template',
-    tags: ['vite', 'vanilla-js', 'minimal'],
-    icon: 'i-rax:vite',
-  },
-  {
     name: 'Vite React',
     label: 'React + Vite + typescript',
     description: 'React starter template powered by Vite for fast development experience',
-    githubRepo: 'aaceneel/build-with-rax',
+    githubRepo: 'aaceneel/build-with-rax',  // Your custom Vite + React + TS template
     tags: ['react', 'vite', 'frontend', 'website', 'app'],
     icon: 'i-rax:react',
-  },
-  {
-    name: 'Vite Typescript',
-    label: 'Vite + TypeScript',
-    description: 'Vite starter template with TypeScript configuration for type-safe development',
-    githubRepo: 'xKevIsDev/bolt-vite-ts-template',
-    tags: ['vite', 'typescript', 'minimal'],
-    icon: 'i-rax:typescript',
-  },
-  {
-    name: 'Vue',
-    label: 'Vue.js',
-    description: 'Vue.js starter template with modern tooling and best practices',
-    githubRepo: 'xKevIsDev/bolt-vue-template',
-    tags: ['vue', 'typescript', 'frontend'],
-    icon: 'i-rax:vue',
-  },
-  {
-    name: 'Angular',
-    label: 'Angular Starter',
-    description: 'A modern Angular starter template with TypeScript support and best practices configuration',
-    githubRepo: 'xKevIsDev/bolt-angular-template',
-    tags: ['angular', 'typescript', 'frontend', 'spa'],
-    icon: 'i-rax:angular',
-  },
-  {
-    name: 'SolidJS',
-    label: 'SolidJS Tailwind',
-    description: 'Lightweight SolidJS starter template for building fast static websites',
-    githubRepo: 'xKevIsDev/solidjs-ts-tw',
-    tags: ['solidjs'],
-    icon: 'i-rax:solidjs',
   },
 ];

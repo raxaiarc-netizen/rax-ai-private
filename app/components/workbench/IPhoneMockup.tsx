@@ -34,6 +34,7 @@ export const IPhoneMockup: React.FC<IPhoneMockupProps> = ({ children, isLandscap
             aspectRatio: `${baseWidth} / ${baseHeight}`,
             transform: 'rotate(90deg)',
             transformOrigin: 'center center',
+            transition: 'transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1)',
           }}
         >
           {/* Content area (iframe will go here) - rendered BEHIND the mockup */}
@@ -103,6 +104,7 @@ export const IPhoneMockup: React.FC<IPhoneMockupProps> = ({ children, isLandscap
           height: '90%',
           maxWidth: '90%',
           aspectRatio: `${baseWidth} / ${baseHeight}`,
+          transition: 'transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1)',
         }}
       >
         {/* Content area (iframe will go here) - rendered BEHIND the mockup */}

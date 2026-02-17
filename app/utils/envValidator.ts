@@ -71,9 +71,9 @@ const ENV_VARS: EnvVarConfig[] = [
     category: 'service',
   },
   {
-    key: 'VITE_VERCEL_ACCESS_TOKEN',
+    key: 'VITE_RAILWAY_API_TOKEN',
     required: false,
-    description: 'Vercel Access Token for deployments',
+    description: 'Railway API Token for deployments',
     category: 'service',
   },
   {

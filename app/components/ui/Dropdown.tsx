@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { type ReactNode } from 'react';
+import { type ReactNode, forwardRef } from 'react';
 import { classNames } from '~/utils/classNames';
 
 interface DropdownProps {
@@ -7,6 +7,8 @@ interface DropdownProps {
   children: ReactNode;
   align?: 'start' | 'center' | 'end';
   sideOffset?: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface DropdownItemProps {
@@ -33,10 +35,18 @@ export const DropdownItem = ({ children, onSelect, className }: DropdownItemProp
 
 export const DropdownSeparator = () => <DropdownMenu.Separator className="h-px bg-rax-elements-borderColor my-1" />;
 
-export const Dropdown = ({ trigger, children, align = 'end', sideOffset = 5 }: DropdownProps) => {
+// Wrapper component that properly forwards refs for Radix UI's asChild prop
+const TriggerWrapper = forwardRef<HTMLDivElement, { children: ReactNode }>(({ children }, ref) => (
+  <div ref={ref}>{children}</div>
+));
+TriggerWrapper.displayName = 'TriggerWrapper';
+
+export const Dropdown = ({ trigger, children, align = 'end', sideOffset = 5, open, onOpenChange }: DropdownProps) => {
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+    <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
+      <DropdownMenu.Trigger asChild>
+        <TriggerWrapper>{trigger}</TriggerWrapper>
+      </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content

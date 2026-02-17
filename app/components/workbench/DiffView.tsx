@@ -378,7 +378,7 @@ const NoChangesView = memo(
                       ? highlighter
                           .codeToHtml(line, {
                             lang: language,
-                            theme: theme === 'dark' ? 'github-dark' : 'github-light',
+                            theme: 'github-dark',
                           })
                           .replace(/<\/?pre[^>]*>/g, '')
                           .replace(/<\/?code[^>]*>/g, '')
@@ -424,7 +424,7 @@ const CodeLine = memo(
       if (type === 'unchanged' || !block.charChanges) {
         const highlightedCode = highlighter
           ? highlighter
-              .codeToHtml(content, { lang: language, theme: theme === 'dark' ? 'github-dark' : 'github-light' })
+              .codeToHtml(content, { lang: language, theme: 'github-dark' })
               .replace(/<\/?pre[^>]*>/g, '')
               .replace(/<\/?code[^>]*>/g, '')
           : content;
@@ -440,7 +440,7 @@ const CodeLine = memo(
               ? highlighter
                   .codeToHtml(change.value, {
                     lang: language,
-                    theme: theme === 'dark' ? 'github-dark' : 'github-light',
+                    theme: 'github-dark',
                   })
                   .replace(/<\/?pre[^>]*>/g, '')
                   .replace(/<\/?code[^>]*>/g, '')
@@ -555,7 +555,7 @@ const getSharedHighlighter = async () => {
   }
 
   highlighterPromise = getHighlighter({
-    themes: ['github-dark', 'github-light'],
+    themes: ['github-dark'],
     langs: [
       'typescript',
       'javascript',
@@ -791,7 +791,7 @@ export const DiffView = memo(({ fileHistory, setFileHistory }: DiffViewProps) =>
           afterCode={currentContent}
           language={language}
           filename={selectedFile}
-          lightTheme="github-light"
+          lightTheme="github-dark"
           darkTheme="github-dark"
         />
       </div>

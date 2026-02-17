@@ -528,7 +528,7 @@ export const ModelSelector = ({
                   </div>
                   {debouncedProviderSearchQuery && (
                     <div className="text-xs text-rax-elements-textTertiary">
-                      Try searching for provider names like "OpenAI", "Anthropic", or "Google"
+                      Try searching for provider names like "OpenAI" or "Anthropic"
                     </div>
                   )}
                 </div>

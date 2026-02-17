@@ -1,53 +1,57 @@
 /**
- * Get user's credit usage history endpoint
+ * Log credit usage
  */
-import { type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
+import { type ActionFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { CreditService } from '~/lib/db/CreditService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
 
-export async function loader({ request, context }: LoaderFunctionArgs) {
+export async function action({ request, context }: ActionFunctionArgs) {
+  if (request.method !== 'POST') {
+    return json({ error: 'Method not allowed' }, { status: 405 });
+  }
+
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    // Get current session
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
+    const { user } = await requireAuth(supabase);
 
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
+    const { credits, actionType, metadata } = await request.json();
+
+    if (!credits || !actionType) {
+      return json({ error: 'Credits and actionType are required' }, { status: 400 });
     }
 
-    const { user } = sessionData;
-    const url = new URL(request.url);
-    const limit = parseInt(url.searchParams.get('limit') || '50', 10);
+    const creditService = new CreditService(supabase);
 
-    const creditService = new CreditService(db);
+    const success = await creditService.deductCredits(user.id, credits, actionType, metadata);
 
-    // Get usage history
-    const history = await creditService.getCreditUsageHistory(user.id, limit);
+    if (!success) {
+      return json(
+        { error: 'Insufficient credits or failed to deduct' },
+        { status: 402, headers: Object.fromEntries(headers) },
+      );
+    }
 
-    return json({
-      success: true,
-      usage: history.map((item) => ({
-        id: item.id,
-        credits_deducted: item.credits_deducted,
-        credit_type_used: item.credit_type_used,
-        action_type: item.action_type,
-        metadata: item.metadata ? JSON.parse(item.metadata) : null,
-        created_at: item.created_at,
-      })),
-    });
-  } catch (error: any) {
-    console.error('Get credit usage error:', error);
+    // Get updated balance
+    const balance = await creditService.getCreditBalance(user.id);
 
     return json(
       {
-        error: error.message || 'Failed to get credit usage',
+        success: true,
+        balance: balance
+          ? {
+              daily: balance.daily_credits,
+              purchased: balance.purchased_credits,
+              total: balance.daily_credits + balance.purchased_credits,
+            }
+          : null,
       },
-      { status: 500 },
+      { headers: Object.fromEntries(headers) },
     );
+  } catch (error: any) {
+    console.error('Credit usage error:', error);
+    return json({ error: error.message || 'Failed to log credit usage' }, { status: 500 });
   }
 }
-
-
-

@@ -1,44 +1,64 @@
-import { resolve } from 'path';
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
+import { builtinModules } from 'module';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Get all dependencies from package.json to mark as external
+const external = [
+  'electron',
+  'node-pty',
+  'simple-git',
+  'express',
+  '@remix-run/node',
+  '@remix-run/express',
+  ...builtinModules,
+  ...builtinModules.map(m => `node:${m}`),
+];
 
 export default defineConfig({
   build: {
+    outDir: resolve(__dirname, '../../build/electron/main'),
+    emptyOutDir: true,
     lib: {
-      entry: resolve('electron/main/index.ts'),
+      entry: resolve(__dirname, 'index.ts'),
       formats: ['es'],
+      fileName: () => 'index.mjs',
     },
     rollupOptions: {
-      external: [
-        'vite',
-        'electron',
-        ...[
-          'electron-log',
-
-          // electron-log uses fs internally
-          'fs',
-          'util',
-        ],
-
-        // Add all Node.js built-in modules as external
-        'node:fs',
-        'node:path',
-        'node:url',
-        'node:util',
-        'node:stream',
-        'node:events',
-        'electron-store',
-        '@remix-run/node',
-
-        // "mime", // NOTE: don't enable. not working if it's external.
-        'electron-updater',
-      ],
+      external: (id) => {
+        // External if it's in our list or is a Node builtin
+        return external.some(ext => id === ext || id.startsWith(ext + '/'));
+      },
       output: {
-        dir: 'build/electron',
-        entryFileNames: 'main/[name].mjs',
-        format: 'esm',
+        format: 'es',
+        entryFileNames: '[name].mjs',
       },
     },
+    target: 'node20',
     minify: false,
-    emptyOutDir: false,
+    sourcemap: true,
+  },
+  resolve: {
+    conditions: ['node'],
+  },
+  server: {
+    watch: {
+      // Prevent infinite rebuild loop
+      ignored: [
+        '**/build/**',
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/.git/**',
+        '**/rax-projects/**',
+        '**/*.lock*',
+        '**/yarn.lock',
+        '**/package-lock.json',
+        '**/pnpm-lock.yaml',
+        '**/bun.lockb',
+      ],
+    },
   },
 });

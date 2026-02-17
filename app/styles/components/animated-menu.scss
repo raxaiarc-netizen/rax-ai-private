@@ -1,0 +1,16 @@
+/* Animated Menu Slider Styles */
+.animated-menu-container {
+  /* Transparent background - no shadow needed */
+}
+
+.animated-menu-link {
+  text-decoration: none;
+  color: inherit;
+
+  &:hover {
+    .animated-menu-text {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+}

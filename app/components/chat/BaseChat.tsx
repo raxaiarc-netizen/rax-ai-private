@@ -16,12 +16,11 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import styles from './BaseChat.module.scss';
 import { ExamplePrompts } from '~/components/chat/ExamplePrompts';
 import type { ProviderInfo } from '~/types/model';
-import type { ActionAlert, SupabaseAlert, DeployAlert, LlmErrorAlertType } from '~/types/actions';
+import type { ActionAlert, SupabaseAlert, DeployAlert, LlmErrorAlertType, WatcherAlert } from '~/types/actions';
 import DeployChatAlert from '~/components/deploy/DeployAlert';
 import ChatAlert from './ChatAlert';
+import WatcherAlertComponent from './WatcherAlert';
 import type { ModelInfo } from '~/lib/modules/llm/types';
-import ProgressCompilation from './ProgressCompilation';
-import type { ProgressAnnotation } from '~/types/context';
 import { SupabaseChatAlert } from '~/components/chat/SupabaseAlert';
 import { expoUrlAtom } from '~/lib/stores/qrCodeStore';
 import { useStore } from '@nanostores/react';
@@ -32,6 +31,10 @@ import type { ElementInfo } from '~/components/workbench/Inspector';
 import LlmErrorAlert from './LLMApiAlert';
 import BackgroundRays from '~/components/ui/BackgroundRays';
 import { RecentTasks } from './RecentTasks';
+import { ComponentLibraryModal } from '~/components/component-library/ComponentLibraryModal';
+import { useAuth } from '~/lib/hooks/useAuth';
+import { SelectedComponentPreview } from './SelectedComponentPreview';
+import { Footer } from '~/components/footer/Footer';
 
 const TEXTAREA_MIN_HEIGHT = 76;
 
@@ -53,8 +56,8 @@ interface BaseChatProps {
   provider?: ProviderInfo;
   setProvider?: (provider: ProviderInfo) => void;
   providerList?: ProviderInfo[];
-  selectedApi?: 'claude' | 'gemini-pro' | 'gemini-flash';
-  setSelectedApi?: (api: 'claude' | 'gemini-pro' | 'gemini-flash') => void;
+  selectedApi?: 'claude';
+  setSelectedApi?: (api: 'claude') => void;
   handleStop?: () => void;
   sendMessage?: (event: React.UIEvent, messageInput?: string) => void;
   handleInputChange?: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -71,6 +74,8 @@ interface BaseChatProps {
   clearSupabaseAlert?: () => void;
   deployAlert?: DeployAlert;
   clearDeployAlert?: () => void;
+  watcherAlert?: WatcherAlert;
+  clearWatcherAlert?: () => void;
   llmErrorAlert?: LlmErrorAlertType;
   clearLlmErrorAlert?: () => void;
   data?: JSONValue[] | undefined;
@@ -81,6 +86,8 @@ interface BaseChatProps {
   setDesignScheme?: (scheme: DesignScheme) => void;
   selectedElement?: ElementInfo | null;
   setSelectedElement?: (element: ElementInfo | null) => void;
+  selectedComponent?: any;
+  setSelectedComponent?: (component: any) => void;
   addToolResult?: ({ toolCallId, result }: { toolCallId: string; result: any }) => void;
 }
 
@@ -120,6 +127,8 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       clearDeployAlert,
       supabaseAlert,
       clearSupabaseAlert,
+      watcherAlert,
+      clearWatcherAlert,
       llmErrorAlert,
       clearLlmErrorAlert,
       data,
@@ -130,12 +139,15 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       setDesignScheme,
       selectedElement,
       setSelectedElement,
+      selectedComponent,
+      setSelectedComponent,
       addToolResult = () => {
         throw new Error('addToolResult not implemented');
       },
     },
     ref,
   ) => {
+    const { user } = useAuth();
     const TEXTAREA_MAX_HEIGHT = chatStarted ? 400 : 200;
     const [apiKeys, setApiKeys] = useState<Record<string, string>>(getApiKeysFromCookies());
     const [modelList, setModelList] = useState<ModelInfo[]>([]);
@@ -144,9 +156,9 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
     const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
     const [transcript, setTranscript] = useState('');
     const [isModelLoading, setIsModelLoading] = useState<string | undefined>('all');
-    const [progressAnnotations, setProgressAnnotations] = useState<ProgressAnnotation[]>([]);
     const expoUrl = useStore(expoUrlAtom);
     const [qrModalOpen, setQrModalOpen] = useState(false);
+    const [showComponentLibrary, setShowComponentLibrary] = useState(false);
 
     useEffect(() => {
       if (expoUrl) {
@@ -154,14 +166,6 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       }
     }, [expoUrl]);
 
-    useEffect(() => {
-      if (data) {
-        const progressList = data.filter(
-          (x) => typeof x === 'object' && (x as any).type === 'progress',
-        ) as ProgressAnnotation[];
-        setProgressAnnotations(progressList);
-      }
-    }, [data]);
     useEffect(() => {
       console.log(transcript);
     }, [transcript]);
@@ -377,6 +381,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                         provider={provider}
                         model={model}
                         addToolResult={addToolResult}
+                        chatData={data}
                       />
                     ) : null;
                   }}
@@ -408,6 +413,16 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                       }}
                     />
                   )}
+                  {watcherAlert && (
+                    <WatcherAlertComponent
+                      alert={watcherAlert}
+                      clearAlert={() => clearWatcherAlert?.()}
+                      postMessage={(message) => {
+                        sendMessage?.({} as any, message);
+                        clearWatcherAlert?.();
+                      }}
+                    />
+                  )}
                   {actionAlert && (
                     <ChatAlert
                       alert={actionAlert}
@@ -420,7 +435,14 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   )}
                   {llmErrorAlert && <LlmErrorAlert alert={llmErrorAlert} clearAlert={() => clearLlmErrorAlert?.()} />}
                 </div>
-                {progressAnnotations && <ProgressCompilation data={progressAnnotations} />}
+                {selectedComponent && (
+                  <div className="w-full max-w-chat mx-auto mb-2 px-4">
+                    <SelectedComponentPreview
+                      component={selectedComponent}
+                      onRemove={() => setSelectedComponent?.(null)}
+                    />
+                  </div>
+                )}
                 <ChatBox
                   isModelSettingsCollapsed={isModelSettingsCollapsed}
                   setIsModelSettingsCollapsed={setIsModelSettingsCollapsed}
@@ -464,6 +486,16 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   setDesignScheme={setDesignScheme}
                   selectedElement={selectedElement}
                   setSelectedElement={setSelectedElement}
+                  showComponentLibrary={showComponentLibrary}
+                  setShowComponentLibrary={setShowComponentLibrary}
+                />
+                <ComponentLibraryModal
+                  isOpen={showComponentLibrary}
+                  onClose={() => setShowComponentLibrary(false)}
+                  onSelectComponent={(component) => {
+                    setSelectedComponent(component);
+                    setShowComponentLibrary(false);
+                  }}
                 />
               </div>
             </StickToBottom>
@@ -524,6 +556,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                           provider={provider}
                           model={model}
                           addToolResult={addToolResult}
+                          chatData={data}
                         />
                       ) : null;
                     }}
@@ -542,7 +575,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                         Where ideas begin
                       </h1>
                       <p className="text-base lg:text-xl text-rax-elements-textSecondary animate-fade-in animation-delay-200">
-                        Bring ideas to life in seconds or get help on existing projects.
+                        Bring your ideas to life in seconds through simple conversations.
                       </p>
                     </div>
                   )}
@@ -579,7 +612,14 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                     )}
                     {llmErrorAlert && <LlmErrorAlert alert={llmErrorAlert} clearAlert={() => clearLlmErrorAlert?.()} />}
                   </div>
-                  {progressAnnotations && <ProgressCompilation data={progressAnnotations} />}
+                  {selectedComponent && (
+                    <div className="w-full max-w-chat mx-auto mb-2 px-4">
+                      <SelectedComponentPreview
+                        component={selectedComponent}
+                        onRemove={() => setSelectedComponent(null)}
+                      />
+                    </div>
+                  )}
                   <ChatBox
                     isModelSettingsCollapsed={isModelSettingsCollapsed}
                     setIsModelSettingsCollapsed={setIsModelSettingsCollapsed}
@@ -621,6 +661,17 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                     setDesignScheme={setDesignScheme}
                     selectedElement={selectedElement}
                     setSelectedElement={setSelectedElement}
+                    showComponentLibrary={showComponentLibrary}
+                    setShowComponentLibrary={setShowComponentLibrary}
+                  />
+                  <ComponentLibraryModal
+                    isOpen={showComponentLibrary}
+                    onClose={() => setShowComponentLibrary(false)}
+                    onSelectComponent={(component) => {
+                      setSelectedComponent(component);
+                      setShowComponentLibrary(false);
+                    }}
+                    currentUserId={user?.id || null}
                   />
                   {!chatStarted && (
                     <ExamplePrompts
@@ -644,8 +695,9 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   )}
                 </div>
                 {!chatStarted && (
-                  <div className="w-full">
-                    <RecentTasks />
+                  <div className="w-full flex flex-col mt-auto">
+                    {user && <RecentTasks />}
+                    <Footer />
                   </div>
                 )}
               </StickToBottom>

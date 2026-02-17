@@ -1,67 +1,63 @@
 /**
- * Get current authenticated user endpoint
- * OPTIMIZED: Reduced DB queries, added caching headers
+ * Get current authenticated user
+ * Returns user data with credit balance
  */
 import { type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
-import { UserService } from '~/lib/db/UserService';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { getAuthenticatedUser } from '~/lib/supabase/auth';
 import { CreditService } from '~/lib/db/CreditService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    // Get current session
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
+    const authData = await getAuthenticatedUser(supabase);
 
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
+    if (!authData) {
+      return json({ error: 'Not authenticated' }, { status: 401, headers: Object.fromEntries(headers) });
     }
 
-    const { user } = sessionData;
-    const creditService = new CreditService(db);
+    // Get credit balance
+    const creditService = new CreditService(supabase);
+    await creditService.checkAndResetDailyCredits(authData.user.id);
+    const balance = await creditService.getCreditBalance(authData.user.id);
 
-    // Check and reset daily credits if needed (only DB write, no extra read)
-    await creditService.checkAndResetDailyCredits(user.id);
-
-    // User data already has credit info from optimized query, so only fetch if needed for reset date
-    const creditBalance = await creditService.getCreditBalance(user.id);
-
-    const responseData = {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        avatar_url: user.avatar_url,
-        email_verified: user.email_verified === 1,
-        created_at: user.created_at,
-        credits_daily: user.daily_credits,
-        credits_purchased: user.purchased_credits,
-        credits_total: user.total_credits,
-      },
-      credits: creditBalance,
-    };
-
-    // Add HTTP cache headers to reduce repeated requests
-    // Cache for 60 seconds with stale-while-revalidate for 300 seconds
-    return json(responseData, {
-      headers: {
-        'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
-        'CDN-Cache-Control': 'private, max-age=60',
-      },
-    });
-  } catch (error: any) {
-    console.error('Get user error:', error);
+    // Get subscription tier from user_profiles
+    const { data: profile } = await supabase
+      .from('user_profiles')
+      .select('subscription_tier')
+      .eq('id', authData.user.id)
+      .single();
 
     return json(
       {
-        error: error.message || 'Failed to get user',
+        user: {
+          ...authData.user,
+          subscription_tier: profile?.subscription_tier || 'free',
+          credits_daily: balance?.daily_credits || 0,
+          credits_purchased: balance?.purchased_credits || 0,
+          credits_total: (balance?.daily_credits || 0) + (balance?.purchased_credits || 0),
+          period_start_total: balance?.period_start_total || ((balance?.daily_credits || 0) + (balance?.purchased_credits || 0)),
+        },
+        session: authData.session,
+      },
+      {
+        headers: Object.fromEntries(headers),
+      },
+    );
+  } catch (error: any) {
+    // Log error server-side only (not exposed to client)
+    console.error('[Auth:Me] Error:', {
+      message: error.message,
+      timestamp: new Date().toISOString(),
+    });
+    return json(
+      {
+        error: 'Failed to get user information',
       },
       { status: 500 },
     );
   }
 }
-
-
 

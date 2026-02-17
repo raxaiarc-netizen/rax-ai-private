@@ -1,60 +1,44 @@
 /**
- * OAuth authorization redirect endpoint
+ * OAuth initiation endpoint
  */
 import { type LoaderFunctionArgs, redirect } from '@remix-run/cloudflare';
-import { getOAuthConfig, createOAuthProvider } from '~/lib/auth/oauth/factory';
-import type { OAuthState } from '~/lib/auth/oauth/types';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { signInWithOAuth } from '~/lib/supabase/auth';
+import { isValidOAuthProvider, sanitizeErrorMessage } from '~/lib/utils/validation';
 
 export async function loader({ params, request, context }: LoaderFunctionArgs) {
-  const provider = params.provider as 'github' | 'google';
+  const provider = params.provider || '';
 
-  if (!provider || (provider !== 'github' && provider !== 'google')) {
-    throw new Response('Invalid provider', { status: 400 });
+  // Validate OAuth provider
+  if (!isValidOAuthProvider(provider)) {
+    return redirect('/login?error=Invalid+OAuth+provider');
   }
 
   try {
     const env = context.cloudflare.env as any;
-    const authKV = env.AUTH_KV;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    // Get OAuth config
-    const config = getOAuthConfig(provider, env);
+    const result = await signInWithOAuth(
+      supabase,
+      provider,
+      `${new URL(request.url).origin}/api/auth/callback`,
+    );
 
-    if (!config) {
-      throw new Response(`${provider} OAuth is not configured`, { status: 500 });
+    if (result.url) {
+      return redirect(result.url, { headers });
     }
 
-    // Create OAuth provider
-    const oauthProvider = createOAuthProvider(provider, config);
-
-    // Get redirect URL from query params
-    const url = new URL(request.url);
-    const redirectUri = url.searchParams.get('redirect_uri') || undefined;
-
-    // Create state
-    const state: OAuthState = {
-      provider,
-      redirect_uri: redirectUri,
-      timestamp: Date.now(),
-    };
-
-    const stateToken = crypto.randomUUID();
-
-    // Store state in KV (expires in 10 minutes)
-    await authKV.put(`oauth_state:${stateToken}`, JSON.stringify(state), {
-      expirationTtl: 600,
-    });
-
-    // Redirect to OAuth provider
-    const authUrl = oauthProvider.getAuthorizationUrl(stateToken);
-
-    return redirect(authUrl);
+    return redirect('/login?error=Failed+to+initiate+OAuth', { headers });
   } catch (error: any) {
-    console.error(`OAuth ${provider} error:`, error);
-    throw new Response(error.message || `Failed to initialize ${provider} OAuth`, {
-      status: 500,
+    // Log error server-side only (not exposed to client)
+    console.error('[Auth:OAuth] Error:', {
+      provider,
+      message: error.message,
+      timestamp: new Date().toISOString(),
     });
+
+    const errorMessage = encodeURIComponent(sanitizeErrorMessage(error));
+    return redirect(`/login?error=${errorMessage}`);
   }
 }
-
-
 

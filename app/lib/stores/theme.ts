@@ -1,54 +1,41 @@
 import { atom } from 'nanostores';
 import { logStore } from './logs';
 
-export type Theme = 'dark' | 'light';
+export type Theme = 'dark';
 
 export const kTheme = 'rax_theme';
 
 export function themeIsDark() {
-  return themeStore.get() === 'dark';
+  return true; // Always dark mode
 }
 
-export const DEFAULT_THEME = 'light';
+export const DEFAULT_THEME = 'dark';
 
-export const themeStore = atom<Theme>(initStore());
+export const themeStore = atom<Theme>('dark');
 
-function initStore() {
-  if (!import.meta.env.SSR) {
-    const persistedTheme = localStorage.getItem(kTheme) as Theme | undefined;
-    const themeAttribute = document.querySelector('html')?.getAttribute('data-theme');
-
-    return persistedTheme ?? (themeAttribute as Theme) ?? DEFAULT_THEME;
-  }
-
-  return DEFAULT_THEME;
-}
-
-export function toggleTheme() {
-  const currentTheme = themeStore.get();
-  const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-
-  // Update the theme store
-  themeStore.set(newTheme);
-
-  // Update localStorage
-  localStorage.setItem(kTheme, newTheme);
-
-  // Update the HTML attribute
-  document.querySelector('html')?.setAttribute('data-theme', newTheme);
-
-  // Update user profile if it exists
+// Initialize dark mode on load
+if (!import.meta.env.SSR) {
+  // Always set dark theme
+  localStorage.setItem(kTheme, 'dark');
+  document.querySelector('html')?.setAttribute('data-theme', 'dark');
+  
+  // Update user profile to dark if it exists
   try {
     const userProfile = localStorage.getItem('rax_user_profile');
-
     if (userProfile) {
       const profile = JSON.parse(userProfile);
-      profile.theme = newTheme;
+      profile.theme = 'dark';
       localStorage.setItem('rax_user_profile', JSON.stringify(profile));
     }
   } catch (error) {
     console.error('Error updating user profile theme:', error);
   }
+  
+  logStore.logSystem('Application theme: dark mode (forced)');
+}
 
-  logStore.logSystem(`Theme changed to ${newTheme} mode`);
+// Legacy function - no longer toggles, just maintains dark mode
+export function toggleTheme() {
+  // Do nothing - theme is always dark
+  logStore.logSystem('Theme is locked to dark mode');
 }

@@ -1,28 +1,28 @@
 import { type PlatformProxy } from 'wrangler';
-import type { D1Database } from '~/app/lib/db/types';
 
 interface Env {
-  // D1 Database
-  DB: D1Database;
-  
   // KV Namespaces
-  AUTH_KV: KVNamespace;
-  DEPLOYMENT_KV: KVNamespace;
-  BUILD_CACHE: KVNamespace;
+  DEPLOYMENT_KV?: KVNamespace;
+  BUILD_CACHE?: KVNamespace;
   
-  // R2 Buckets
-  DEPLOYMENT_R2: R2Bucket;
-  USER_FILES_R2: R2Bucket;
-  PROJECT_FILES: R2Bucket;
+  // Supabase Configuration
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  
+  // AWS S3 Configuration
+  AWS_ACCESS_KEY_ID?: string;
+  AWS_SECRET_ACCESS_KEY?: string;
+  AWS_REGION?: string;
+  S3_USER_FILES_BUCKET?: string;
+  S3_PROJECT_FILES_BUCKET?: string;
+  
+  // AI Provider API Keys
+  ANTHROPIC_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  GITHUB_TOKEN?: string;
   
   // Environment Variables
-  JWT_SECRET?: string;
-  OAUTH_GITHUB_CLIENT_ID?: string;
-  OAUTH_GITHUB_CLIENT_SECRET?: string;
-  OAUTH_GOOGLE_CLIENT_ID?: string;
-  OAUTH_GOOGLE_CLIENT_SECRET?: string;
-  WHOP_API_KEY?: string;
-  WHOP_WEBHOOK_SECRET?: string;
   APP_URL?: string;
   NODE_ENV?: string;
 }

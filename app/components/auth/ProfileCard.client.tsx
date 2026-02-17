@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { SettingsDialog } from '~/components/settings/SettingsDialog';
+import { navigateForAuth } from '~/lib/utils/electron';
 
 interface User {
   id: string;
@@ -9,6 +10,7 @@ interface User {
   credits_daily: number;
   credits_purchased: number;
   credits_total: number;
+  period_start_total?: number;
   subscription_tier?: string;
 }
 
@@ -42,18 +44,18 @@ export function ProfileCardSkeleton() {
         >
           {/* Avatar skeleton */}
           <div className="w-9 h-9 rounded-full bg-white/10 animate-pulse flex-shrink-0" />
-          
+
           {/* User info skeleton */}
           <div className="flex flex-col gap-1.5 min-w-0 flex-1">
             <div className="h-3.5 w-20 bg-white/10 rounded animate-pulse" />
             <div className="h-3 w-12 bg-white/10 rounded animate-pulse" />
           </div>
-          
+
           {/* Credits skeleton */}
           <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 rounded-lg border border-white/10">
             <div className="h-3 w-12 bg-white/10 rounded animate-pulse" />
           </div>
-          
+
           {/* Icon skeleton */}
           <div className="w-4 h-4 bg-white/10 rounded animate-pulse flex-shrink-0" />
         </div>
@@ -117,11 +119,11 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
           }}
         >
           {/* Avatar */}
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-400 to-accent-600 flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 overflow-hidden">
             {user.avatar_url ? (
-              <img 
-                src={user.avatar_url} 
-                alt={user.name || user.email} 
+              <img
+                src={user.avatar_url}
+                alt={user.name || user.email}
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -152,7 +154,7 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
         </button>
 
         {/* Dropdown Content - Seamlessly Connected, opens downward */}
-        <div 
+        <div
           className="absolute bg-black/40 backdrop-blur-2xl border-l border-r border-b border-white/10 overflow-hidden"
           style={{
             top: '100%',
@@ -167,24 +169,24 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
             transition: 'max-height 0.25s ease-out, opacity 0.2s ease-out',
           }}
         >
-            <div 
-              className="overflow-y-auto modern-scrollbar"
-              style={{ 
-                maxHeight: 'calc(100vh - 120px)',
-              }}
+          <div
+            className="overflow-y-auto modern-scrollbar"
+            style={{
+              maxHeight: 'calc(100vh - 120px)',
+            }}
+          >
+            {/* Full Profile Section */}
+            <div
+              className="p-4 bg-white/[0.12] border-b border-white/10"
+              style={{ boxShadow: 'none' }}
             >
-              {/* Full Profile Section */}
-              <div 
-                className="p-4 bg-white/[0.12] border-b border-white/10"
-                style={{ boxShadow: 'none' }}
-              >
               <div className="flex items-center gap-3 mb-3">
                 {/* Larger Avatar */}
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 overflow-hidden">
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-accent-400 to-accent-600 flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 overflow-hidden">
                   {user.avatar_url ? (
-                    <img 
-                      src={user.avatar_url} 
-                      alt={user.name || user.email} 
+                    <img
+                      src={user.avatar_url}
+                      alt={user.name || user.email}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -212,7 +214,7 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      window.location.href = '/pricing';
+                      navigateForAuth('/pricing');
                     }}
                     className="text-xs font-medium text-blue-400 hover:text-blue-300 bg-transparent border-none transition-colors"
                   >
@@ -222,24 +224,26 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
               </div>
             </div>
 
-             {/* Credits Progress Section */}
-             <div className="p-4 bg-white/[0.07] border-b border-white/10 backdrop-blur-md">
+            {/* Credits Progress Section */}
+            <div className="p-4 bg-white/[0.07] border-b border-white/10 backdrop-blur-md">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs text-white/60">Credits Remaining</span>
-                <span className="text-xs font-semibold text-white">{creditsTotal} / {user.credits_daily + user.credits_purchased}</span>
+                <span className="text-xs font-semibold text-white">
+                  {creditsTotal} / {user.period_start_total || (user.credits_daily + user.credits_purchased)}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300"
-                    style={{ width: `${Math.min((creditsTotal / Math.max(user.credits_daily + user.credits_purchased, 1)) * 100, 100)}%` }}
+                  <div
+                    className="h-full bg-gradient-to-r from-accent-400 to-accent-600 rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min((creditsTotal / Math.max(user.period_start_total || (user.credits_daily + user.credits_purchased), 1)) * 100, 100)}%` }}
                   />
                 </div>
               </div>
             </div>
 
-             {/* Menu Items */}
-             <div className="p-2 bg-white/5 backdrop-blur-md">
+            {/* Menu Items */}
+            <div className="p-2 bg-white/5 backdrop-blur-md">
               <button
                 onClick={() => {
                   setSettingsOpen(true);
@@ -253,7 +257,7 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
 
               <button
                 onClick={() => {
-                  window.location.href = '/pricing';
+                  navigateForAuth('/pricing');
                   setIsOpen(false);
                 }}
                 className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-white/90 bg-transparent border-none hover:bg-white/5 transition-all cursor-pointer"
@@ -285,21 +289,21 @@ export function ProfileCard({ user, onLogout }: ProfileCardProps) {
               </button>
             </div>
 
-              {/* Sign Out */}
-              <div className="p-2 border-t border-white/10 bg-white/5 backdrop-blur-md">
-                <button
-                  onClick={() => {
-                    setIsOpen(false);
-                    onLogout();
-                  }}
-                  className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-400 bg-transparent border-none hover:bg-red-500/10 transition-all cursor-pointer"
-                >
-                  <span className="inline-block i-ph:sign-out text-base" />
-                  <span>Sign out</span>
-                </button>
-              </div>
+            {/* Sign Out */}
+            <div className="p-2 border-t border-white/10 bg-white/5 backdrop-blur-md">
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  onLogout();
+                }}
+                className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-400 bg-transparent border-none hover:bg-red-500/10 transition-all cursor-pointer"
+              >
+                <span className="inline-block i-ph:sign-out text-base" />
+                <span>Sign out</span>
+              </button>
             </div>
           </div>
+        </div>
       </div>
 
       {/* Settings Dialog */}

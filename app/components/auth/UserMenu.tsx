@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { SettingsDialog } from '~/components/settings/SettingsDialog';
+import { navigateForAuth } from '~/lib/utils/electron';
 
 interface User {
   id: string;
@@ -9,6 +10,7 @@ interface User {
   credits_daily: number;
   credits_purchased: number;
   credits_total: number;
+  period_start_total?: number;
   subscription_tier?: string;
 }
 
@@ -21,7 +23,6 @@ interface UserMenuProps {
 export function UserMenu({ user, onLogout, compact = false }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>('dark');
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -125,7 +126,7 @@ export function UserMenu({ user, onLogout, compact = false }: UserMenuProps) {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.location.href = '/pricing';
+                  navigateForAuth('/pricing');
                 }}
                 className="px-2.5 py-1 text-xs font-medium bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 rounded-md transition-colors"
               >
@@ -138,7 +139,7 @@ export function UserMenu({ user, onLogout, compact = false }: UserMenuProps) {
               <div className="flex-1 h-2 bg-gray-700/50 rounded-full overflow-hidden relative">
                 <div className="h-full flex">
                   <div
-                    className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all"
+                    className="h-full bg-gradient-to-r from-accent-400 to-accent-600 rounded-full transition-all"
                     style={{ width: `${creditsPercentage}%` }}
                   />
                 </div>
@@ -197,7 +198,7 @@ export function UserMenu({ user, onLogout, compact = false }: UserMenuProps) {
 
             <button
               onClick={() => {
-                window.location.href = '/pricing';
+                navigateForAuth('/pricing');
                 setIsOpen(false);
               }}
               className="flex h-9 w-full items-center gap-2 overflow-hidden rounded-md px-2 text-sm text-gray-200 bg-transparent border-none hover:bg-gray-800 transition-colors cursor-pointer"

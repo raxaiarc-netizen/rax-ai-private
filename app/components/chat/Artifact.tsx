@@ -1,17 +1,16 @@
 import { useStore } from '@nanostores/react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { computed } from 'nanostores';
-import { memo, useEffect, useRef, useState } from 'react';
-import { createHighlighter, type BundledLanguage, type BundledTheme, type HighlighterGeneric } from 'shiki';
 import type { ActionState } from '~/lib/runtime/action-runner';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
-import { cubicEasingFn } from '~/utils/easings';
 import { WORK_DIR } from '~/utils/constants';
+import { WatcherCard } from './WatcherCard';
+import { Check, Loader2 } from 'lucide-react';
+import { createHighlighter, type BundledLanguage, type BundledTheme, type HighlighterGeneric } from 'shiki';
 
 const highlighterOptions = {
   langs: ['shell'],
-  themes: ['light-plus', 'dark-plus'],
+  themes: ['dark-plus'],
 };
 
 const shellHighlighter: HighlighterGeneric<BundledLanguage, BundledTheme> =
@@ -22,357 +21,138 @@ if (import.meta.hot) {
 }
 
 interface ArtifactProps {
-  messageId: string;
   artifactId: string;
 }
 
-export const Artifact = memo(({ artifactId }: ArtifactProps) => {
-  const userToggledActions = useRef(false);
-  const [showActions, setShowActions] = useState(false);
-  const [allActionFinished, setAllActionFinished] = useState(false);
-  const [showFileList, setShowFileList] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-
+export const Artifact = ({ artifactId }: ArtifactProps) => {
   const artifacts = useStore(workbenchStore.artifacts);
   const artifact = artifacts[artifactId];
+  const watcherStatus = useStore(workbenchStore.watcherStatus);
 
-  // Hide the parent wrapper div for artifacts with empty titles
-  useEffect(() => {
-    if (artifact?.type === 'bundled' && (!artifact?.title || artifact?.title.trim() === '')) {
-      // Find and hide the parent __raxArtifact__ wrapper div
-      const parentDiv = wrapperRef.current?.closest('.__raxArtifact__') as HTMLElement;
-      if (parentDiv) {
-        parentDiv.style.display = 'none';
-        parentDiv.style.margin = '0';
-        parentDiv.style.padding = '0';
-        parentDiv.style.height = '0';
-      }
-    }
-  }, [artifact?.type, artifact?.title]);
-
-  // Hide artifacts with empty titles BEFORE accessing runner (e.g., auto-install actions, template imports)
-  if (artifact?.type === 'bundled' && (!artifact?.title || artifact?.title.trim() === '')) {
-    return <div ref={wrapperRef} style={{ display: 'none' }} />;
-  }
-
-  // Return null if artifact doesn't exist
   if (!artifact) {
     return null;
   }
 
-  const actions = useStore(
+  const allActions = useStore(
     computed(artifact.runner.actions, (actions) => {
-      // Filter out Supabase actions except for migrations
       return Object.values(actions).filter((action) => {
-        // Exclude actions with type 'supabase' or actions that contain 'supabase' in their content
         return action.type !== 'supabase' && !(action.type === 'shell' && action.content?.includes('supabase'));
       });
     }),
   );
 
-  const toggleActions = () => {
-    userToggledActions.current = true;
-    setShowActions(!showActions);
-  };
-
-  useEffect(() => {
-    if (actions.length && !showActions && !userToggledActions.current) {
-      setShowActions(true);
-    }
-
-    if (actions.length !== 0 && artifact.type === 'bundled') {
-      const finished = !actions.find(
-        (action) => action.status !== 'complete' && !(action.type === 'start' && action.status === 'running'),
-      );
-
-      if (allActionFinished !== finished) {
-        setAllActionFinished(finished);
-      }
-    }
-  }, [actions, artifact.type, allActionFinished]);
-
-  // Determine the dynamic title based on state for bundled artifacts
-  const dynamicTitle =
-    artifact?.type === 'bundled'
-      ? allActionFinished
-        ? artifact.id === 'restored-project-setup'
-          ? 'Project Restored' // Title when restore is complete
-          : 'Project Created' // Title when initial creation is complete
-        : artifact.id === 'restored-project-setup'
-          ? 'Restoring Project...' // Title during restore
-          : 'Creating Project...' // Title during initial creation
-      : artifact?.title; // Fallback to original title for non-bundled or if artifact is missing
+  const allFinished = allActions.length > 0 && allActions.every(
+    (action) =>
+      action.status === 'complete' ||
+      action.status === 'aborted' ||
+      action.status === 'failed' ||
+      (action.type === 'start' && action.status === 'running')
+  );
 
   return (
-    <>
-      <div className="artifact border border-rax-elements-borderColor flex flex-col overflow-hidden rounded-lg w-full transition-border duration-150">
-        <div className="flex">
-          <button
-            className="flex items-stretch bg-rax-elements-artifacts-background hover:bg-rax-elements-artifacts-backgroundHover w-full overflow-hidden"
-            onClick={() => {
-              const showWorkbench = workbenchStore.showWorkbench.get();
-              workbenchStore.showWorkbench.set(!showWorkbench);
-            }}
-          >
-            <div className="px-5 p-3.5 w-full text-left">
-              <div className="w-full text-rax-elements-textPrimary font-medium leading-5 text-sm">
-                {/* Use the dynamic title here */}
-                {dynamicTitle}
-              </div>
-            </div>
-          </button>
-          {artifact.type !== 'bundled' && <div className="bg-rax-elements-artifacts-borderColor w-[1px]" />}
-          <AnimatePresence>
-            {actions.length && artifact.type !== 'bundled' && (
-              <motion.button
-                initial={{ width: 0 }}
-                animate={{ width: 'auto' }}
-                exit={{ width: 0 }}
-                transition={{ duration: 0.15, ease: cubicEasingFn }}
-                className="bg-rax-elements-artifacts-background hover:bg-rax-elements-artifacts-backgroundHover"
-                onClick={toggleActions}
-              >
-                <div className="p-4">
-                  <div className={showActions ? 'i-ph:caret-up-bold' : 'i-ph:caret-down-bold'}></div>
-                </div>
-              </motion.button>
+    <div className="thinking-artifact w-full">
+      <div className="thinking-header">
+        <div className="thinking-header-content">
+          <div className="thinking-icon">
+            {allFinished ? (
+              <Check className="w-4 h-4 text-rax-elements-icon-success" />
+            ) : (
+              <Loader2 className="w-4 h-4 text-rax-elements-loader-progress animate-spin" />
             )}
-          </AnimatePresence>
+          </div>
+          <span className="thinking-title">
+            {allFinished
+              ? `Processed ${allActions.length} step${allActions.length !== 1 ? 's' : ''}`
+              : allActions.length === 0
+                ? 'Loading...'
+                : 'Processing steps...'}
+          </span>
         </div>
-        {artifact.type === 'bundled' && (
-          <>
-            <div className="flex items-center justify-between p-5 bg-rax-elements-actions-background border-t border-rax-elements-artifacts-borderColor">
-              <div className="flex items-center gap-1.5">
-                <div className={classNames('text-lg', getIconColor(allActionFinished ? 'complete' : 'running'))}>
-                  {allActionFinished ? (
-                    <div className="i-ph:check"></div>
-                  ) : (
-                    <div className="i-svg-spinners:90-ring-with-bg"></div>
+      </div>
+
+      <div className="thinking-content">
+        <div className="thinking-steps">
+          {allActions.map((action, index) => {
+            const { status, type, content } = action;
+            const isLast = index === allActions.length - 1;
+
+            return (
+              <div key={`${action.type}-${index}-${action.status}`} className="thinking-step">
+                <div className="thinking-timeline">
+                  <div className={classNames("thinking-dot", {
+                    "thinking-dot-complete": status === 'complete',
+                    "thinking-dot-running": status === 'running',
+                    "thinking-dot-pending": status === 'pending',
+                    "thinking-dot-failed": status === 'failed' || status === 'aborted',
+                  })} />
+                  {!isLast && <div className="thinking-line" />}
+                </div>
+
+                <div className="thinking-step-content">
+                  <div className="thinking-step-text">
+                    {type === 'file' && (
+                      <div className="thinking-file-action">
+                        <span className="text-rax-elements-textTertiary text-sm">Write file</span>
+                        <code
+                          className="thinking-filename"
+                          onClick={() => openArtifactInWorkbench(action.filePath)}
+                        >
+                          {action.filePath}
+                        </code>
+                      </div>
+                    )}
+                    
+                    {type === 'shell' && (
+                      <div className="thinking-shell-action">
+                        <span className="text-rax-elements-textSecondary text-sm">Run command in Terminal</span>
+                      </div>
+                    )}
+                    
+                    {type === 'start' && (
+                      <div
+                        onClick={(e) => {
+                          e.preventDefault();
+                          workbenchStore.currentView.set('preview');
+                        }}
+                        className="thinking-start-action"
+                      >
+                        <span className="text-rax-elements-textSecondary text-sm">Start Application</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {(type === 'shell' || type === 'start') && content && (
+                    <div className="thinking-code-block">
+                      <div
+                        className="text-xs"
+                        dangerouslySetInnerHTML={{
+                          __html: shellHighlighter.codeToHtml(content, {
+                            lang: 'shell',
+                            theme: 'dark-plus',
+                          }),
+                        }}
+                      />
+                    </div>
                   )}
                 </div>
-                <div className="text-rax-elements-textPrimary font-medium leading-5 text-sm">
-                  {allActionFinished
-                    ? artifact.id === 'restored-project-setup'
-                      ? `${actions.length} files restored`
-                      : `${actions.length} files created`
-                    : 'Creating initial files'}
-                </div>
               </div>
-              {allActionFinished && actions.length > 0 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowFileList(!showFileList);
-                  }}
-                  className="group relative flex items-center gap-2 px-4 py-2 rounded-lg border-2 transition-all duration-600 hover:translate-x-1"
-                  style={{
-                    borderColor: 'rgba(50, 166, 255, 0.3)',
-                    backgroundColor: 'transparent',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(50, 166, 255, 0.2)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                >
-                  <div
-                    className="transition-transform duration-300 group-hover:translate-x-1"
-                    style={{ color: '#3d83ff' }}
-                  >
-                    <div className={showFileList ? 'i-ph:caret-up text-lg' : 'i-ph:caret-down text-lg'}></div>
-                  </div>
-                  <span
-                    className="text-sm font-medium transition-colors duration-300"
-                    style={{ color: '#ffffff' }}
-                  >
-                    {showFileList ? 'Hide files' : 'Show files'}
-                  </span>
-                </button>
-              )}
-            </div>
-            <AnimatePresence>
-              {showFileList && actions.length > 0 && (
-                <motion.div
-                  className="actions"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.3, ease: cubicEasingFn }}
-                >
-                  <div className="bg-rax-elements-artifacts-borderColor h-[1px]" />
-                  <div className="p-5 text-left bg-rax-elements-actions-background">
-                    <ActionList actions={actions} />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </>
+            );
+          })}
+        </div>
+        
+        {watcherStatus && (
+          <div className="mt-4">
+            <WatcherCard status={watcherStatus} />
+          </div>
         )}
-        <AnimatePresence>
-          {artifact.type !== 'bundled' && showActions && actions.length > 0 && (
-            <motion.div
-              className="actions"
-              initial={{ height: 0 }}
-              animate={{ height: 'auto' }}
-              exit={{ height: '0px' }}
-              transition={{ duration: 0.15 }}
-            >
-              <div className="bg-rax-elements-artifacts-borderColor h-[1px]" />
-
-              <div className="p-5 text-left bg-rax-elements-actions-background">
-                <ActionList actions={actions} />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
-    </>
+    </div>
   );
-});
-
-interface ShellCodeBlockProps {
-  classsName?: string;
-  code: string;
-}
-
-function ShellCodeBlock({ classsName, code }: ShellCodeBlockProps) {
-  return (
-    <div
-      className={classNames('text-xs', classsName)}
-      dangerouslySetInnerHTML={{
-        __html: shellHighlighter.codeToHtml(code, {
-          lang: 'shell',
-          theme: 'dark-plus',
-        }),
-      }}
-    ></div>
-  );
-}
-
-interface ActionListProps {
-  actions: ActionState[];
-}
-
-const actionVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0 },
 };
 
-export function openArtifactInWorkbench(filePath: any) {
+export function openArtifactInWorkbench(filePath: string) {
   if (workbenchStore.currentView.get() !== 'code') {
     workbenchStore.currentView.set('code');
   }
-
   workbenchStore.setSelectedFile(`${WORK_DIR}/${filePath}`);
-}
-
-const ActionList = memo(({ actions }: ActionListProps) => {
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-      <ul className="list-none space-y-2.5">
-        {actions.map((action, index) => {
-          const { status, type, content } = action;
-          const isLast = index === actions.length - 1;
-
-          return (
-            <motion.li
-              key={index}
-              variants={actionVariants}
-              initial="hidden"
-              animate="visible"
-              transition={{
-                duration: 0.2,
-                ease: cubicEasingFn,
-              }}
-              className="group relative"
-            >
-              {/* Connecting line */}
-              {index < actions.length - 1 && status === 'complete' && (
-                <div className="absolute left-1.5 top-6 w-0.5 h-full bg-gradient-to-b from-green-400/30 to-transparent"></div>
-              )}
-              <div className="flex items-start gap-3 text-sm">
-                {status === 'running' ? (
-                  <div className={classNames('text-lg mt-0.5', getIconColor(action.status))}>
-                    {type !== 'start' ? (
-                      <div className="i-svg-spinners:90-ring-with-bg"></div>
-                    ) : (
-                      <div className="i-ph:terminal-window-duotone"></div>
-                    )}
-                  </div>
-                ) : status === 'pending' ? (
-                  <div className={classNames('text-lg mt-0.5', getIconColor(action.status))}>
-                    <div className="i-ph:circle-duotone"></div>
-                  </div>
-                ) : status === 'complete' ? (
-                  <div className="relative z-10 flex-shrink-0 w-3 h-3 rounded-full mt-1.5 group-hover:scale-125 transition-transform" style={{ backgroundColor: '#c5c2b9' }}></div>
-                ) : status === 'failed' || status === 'aborted' ? (
-                  <div className="relative z-10 flex-shrink-0 w-3 h-3 rounded-full bg-red-400 mt-1.5"></div>
-                ) : null}
-                <div className="flex-1 group-hover:translate-x-1 transition-transform">
-                  {type === 'file' ? (
-                    <div>
-                      <span className="text-gray-400 text-xs">Create </span>
-                      <code
-                        className="bg-rax-elements-artifacts-inlineCode-background px-1.5 py-1 rounded-md hover:underline cursor-pointer"
-                        style={{ color: '#3d83ff' }}
-                        onClick={() => openArtifactInWorkbench(action.filePath)}
-                      >
-                        {action.filePath}
-                      </code>
-                    </div>
-                  ) : type === 'shell' ? (
-                    <div className="flex items-center w-full min-h-[28px]">
-                      <span className="flex-1">Run command</span>
-                    </div>
-                  ) : type === 'start' ? (
-                    <a
-                      onClick={(e) => {
-                        e.preventDefault();
-                        workbenchStore.currentView.set('preview');
-                      }}
-                      className="flex items-center w-full min-h-[28px]"
-                    >
-                      <span className="flex-1">Start Application</span>
-                    </a>
-                  ) : null}
-                </div>
-              </div>
-              {(type === 'shell' || type === 'start') && (
-                <ShellCodeBlock
-                  classsName={classNames('mt-1', {
-                    'mb-3.5': !isLast,
-                  })}
-                  code={content}
-                />
-              )}
-            </motion.li>
-          );
-        })}
-      </ul>
-    </motion.div>
-  );
-});
-
-function getIconColor(status: ActionState['status']) {
-  switch (status) {
-    case 'pending': {
-      return 'text-rax-elements-textTertiary';
-    }
-    case 'running': {
-      return 'text-rax-elements-loader-progress';
-    }
-    case 'complete': {
-      return 'text-rax-elements-icon-success';
-    }
-    case 'aborted': {
-      return 'text-rax-elements-textSecondary';
-    }
-    case 'failed': {
-      return 'text-rax-elements-icon-error';
-    }
-    default: {
-      return undefined;
-    }
-  }
 }

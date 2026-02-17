@@ -1,5 +1,6 @@
 import { Button } from '~/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/Card';
+import { navigateForAuth } from '~/lib/utils/electron';
 
 interface AuthRequiredProps {
   reason: 'not-authenticated' | 'no-credits';
@@ -18,10 +19,10 @@ export function AuthRequired({ reason }: AuthRequiredProps) {
             <CardDescription>You need to be signed in to start a conversation with the AI</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <Button onClick={() => (window.location.href = '/login')} className="w-full">
+            <Button onClick={() => navigateForAuth('/login')} className="w-full">
               Sign In
             </Button>
-            <Button variant="outline" onClick={() => (window.location.href = '/signup')} className="w-full">
+            <Button variant="outline" onClick={() => navigateForAuth('/signup')} className="w-full">
               Create Account
             </Button>
           </CardContent>
@@ -61,7 +62,7 @@ export function AuthRequired({ reason }: AuthRequiredProps) {
                 </li>
               </ul>
             </div>
-            <Button onClick={() => (window.location.href = '/pricing')} className="w-full">
+            <Button onClick={() => navigateForAuth('/pricing')} className="w-full">
               <div className="i-ph:lightning-fill mr-2" />
               Get More Credits
             </Button>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProviderInfo } from '~/types/model';
 import { createScopedLogger } from '~/utils/logger';
+import { getSupabaseBrowserClient } from '~/lib/supabase/client';
 
 const logger = createScopedLogger('usePromptEnhancement');
 
@@ -33,13 +34,18 @@ export function usePromptEnhancer() {
       requestBody.apiKeys = apiKeys;
     }
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    // Get auth token from Supabase session
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
     };
     
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (typeof window !== 'undefined') {
+      const supabase = getSupabaseBrowserClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
     }
 
     const response = await fetch('/api/enhancer', {

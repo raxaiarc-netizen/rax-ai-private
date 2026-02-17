@@ -17,7 +17,7 @@ import type { ToolCallAnnotation } from '~/types/context';
 
 const highlighterOptions = {
   langs: ['json'],
-  themes: ['light-plus', 'dark-plus'],
+  themes: ['dark-plus'],
 };
 
 const jsonHighlighter: HighlighterGeneric<BundledLanguage, BundledTheme> =
@@ -59,7 +59,7 @@ function JsonCodeBlock({ className, code, theme }: JsonCodeBlockProps) {
       dangerouslySetInnerHTML={{
         __html: jsonHighlighter.codeToHtml(formattedCode, {
           lang: 'json',
-          theme: theme === 'dark' ? 'dark-plus' : 'light-plus',
+          theme: 'dark-plus',
         }),
       }}
       style={{

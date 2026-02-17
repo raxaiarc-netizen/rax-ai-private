@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
-import type { LinksFunction } from '@remix-run/cloudflare';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from '@remix-run/react';
+import type { LinksFunction, LoaderFunctionArgs } from '@remix-run/cloudflare';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLoaderData } from '@remix-run/react';
 import tailwindReset from '@unocss/reset/tailwind-compat.css?url';
 import { themeStore } from './lib/stores/theme';
 import { stripIndents } from './utils/stripIndent';
@@ -12,22 +12,47 @@ import { ClientOnly } from 'remix-utils/client-only';
 
 import reactToastifyStyles from 'react-toastify/dist/ReactToastify.css?url';
 import globalStyles from './styles/index.scss?url';
-import xtermStyles from '@xterm/xterm/css/xterm.css?url';
 
 import 'virtual:uno.css';
+
+// Loader to expose environment variables to the client
+export async function loader({ context }: LoaderFunctionArgs) {
+  const env = context.cloudflare.env as any;
+  
+  return {
+    ENV: {
+      // Only expose public/safe environment variables to the client
+      SUPABASE_URL: env.SUPABASE_URL,
+      SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY,
+      // Note: NEVER expose SUPABASE_SERVICE_ROLE_KEY to the client (server-only)
+    },
+  };
+}
 
 export const links: LinksFunction = () => [
   {
     rel: 'icon',
-    href: '/favicon.svg',
-    type: 'image/svg+xml',
+    href: '/favicon.png',
+    type: 'image/png',
   },
-  // Preload critical CSS to avoid render blocking
-  { rel: 'preload', href: globalStyles, as: 'style' },
-  { rel: 'stylesheet', href: reactToastifyStyles },
-  { rel: 'stylesheet', href: tailwindReset },
-  { rel: 'stylesheet', href: globalStyles },
-  { rel: 'stylesheet', href: xtermStyles },
+  {
+    rel: 'apple-touch-icon',
+    href: '/apple-touch-icon.png',
+  },
+  {
+    rel: 'apple-touch-icon-precomposed',
+    href: '/apple-touch-icon-precomposed.png',
+  },
+  // PERFORMANCE: DNS Prefetch for external resources
+  {
+    rel: 'dns-prefetch',
+    href: 'https://fonts.googleapis.com',
+  },
+  {
+    rel: 'dns-prefetch',
+    href: 'https://fonts.gstatic.com',
+  },
+  // PERFORMANCE: Preconnect to critical origins early
   {
     rel: 'preconnect',
     href: 'https://fonts.googleapis.com',
@@ -37,10 +62,23 @@ export const links: LinksFunction = () => [
     href: 'https://fonts.gstatic.com',
     crossOrigin: 'anonymous',
   },
+  // PERFORMANCE: Preload critical CSS to avoid render blocking
+  { rel: 'preload', href: globalStyles, as: 'style' },
+  { rel: 'preload', href: tailwindReset, as: 'style' },
+  // PERFORMANCE: Load critical CSS first
+  { rel: 'stylesheet', href: tailwindReset },
+  { rel: 'stylesheet', href: globalStyles },
+  // Load toast styles immediately to prevent unstyled toasts
+  { rel: 'stylesheet', href: reactToastifyStyles },
+  // PERFORMANCE: Load fonts with font-display: swap for faster initial render
   {
-    // OPTIMIZED: Add font-display: swap for faster initial render
+    rel: 'preload',
+    href: 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap',
+    as: 'style',
+  },
+  {
     rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+    href: 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap',
   },
 ];
 
@@ -48,50 +86,72 @@ const inlineThemeCode = stripIndents`
   setTutorialKitTheme();
 
   function setTutorialKitTheme() {
-    let theme = localStorage.getItem('rax_theme');
-
-    if (!theme) {
-      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-
+    // Always set dark theme
+    const theme = 'dark';
+    localStorage.setItem('rax_theme', theme);
     document.querySelector('html')?.setAttribute('data-theme', theme);
   }
 `;
 
-export const Head = createHead(() => (
-  <>
-    <meta charSet="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Meta />
-    <Links />
-    <style dangerouslySetInnerHTML={{ __html: `
-      html, body, #root {
-        background-color: #000000 !important;
-        margin: 0;
-        padding: 0;
-      }
-      html {
-        background: #000000 !important;
-      }
-      body {
-        background: #000000 !important;
-      }
-      /* Prevent white flash during page transitions */
-      body::before {
-        content: '';
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: #000000;
-        z-index: -1;
-        pointer-events: none;
-      }
-    ` }} />
-    <script dangerouslySetInnerHTML={{ __html: inlineThemeCode }} />
-  </>
-));
+export const Head = createHead(() => {
+  const data = useLoaderData<typeof loader>();
+  
+  return (
+    <>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <Meta />
+      <Links />
+      {/* Expose environment variables to client-side code */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `window.ENV = ${JSON.stringify(data?.ENV || {})};`,
+        }}
+      />
+      <style dangerouslySetInnerHTML={{ __html: `
+        /* PERFORMANCE: Critical inline CSS for instant black background */
+        html, body, #root {
+          background-color: #000000 !important;
+          margin: 0;
+          padding: 0;
+          width: 100%;
+        }
+        html {
+          background: #000000 !important;
+        }
+        body {
+          background: #000000 !important;
+        }
+        /* Prevent white flash during page transitions */
+        body::before {
+          content: '';
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          background: #000000;
+          z-index: -1;
+          pointer-events: none;
+        }
+        /* Loading animation for skeleton */
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        /* Prevent layout shift */
+        * {
+          box-sizing: border-box;
+        }
+      ` }} />
+      <script dangerouslySetInnerHTML={{ __html: inlineThemeCode }} />
+    </>
+  );
+});
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const theme = useStore(themeStore);
@@ -110,51 +170,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 import { logStore } from './lib/stores/logs';
-import { AuthProvider } from './lib/hooks/useAuth.tsx';
+import { AuthProvider } from './lib/hooks/useAuth';
+import { setupMonacoWorkers } from './utils/monacoWorkers';
 
 export default function App() {
   const theme = useStore(themeStore);
-  const [isAuthCallback, setIsAuthCallback] = useState(false);
 
   useEffect(() => {
-    // Check for token in URL (from OAuth callback)
-    const url = new URL(window.location.href);
-    const token = url.searchParams.get('token');
-    const error = url.searchParams.get('error');
-
-    if (token) {
-      // Show loading state during OAuth processing
-      setIsAuthCallback(true);
-      
-      // Store the access token
-      localStorage.setItem('accessToken', token);
-      
-      // Clean up URL by removing the token parameter
-      url.searchParams.delete('token');
-      window.history.replaceState({}, '', url.toString());
-      
-      // OPTIMIZED: Dispatch custom event instead of full page reload
-      // This triggers AuthButton to refresh without reloading the entire page
-      window.dispatchEvent(new CustomEvent('auth-token-updated'));
-      
-      // For safety, also trigger a location change event
-      window.dispatchEvent(new Event('popstate'));
-      
-      // Remove loading state after a short delay
-      setTimeout(() => setIsAuthCallback(false), 500);
-    } else if (error) {
-      // Handle OAuth errors
-      console.error('OAuth error:', error);
-      const errorMessage = url.searchParams.get('message');
-      if (errorMessage) {
-        console.error('Error details:', errorMessage);
-      }
-      // Clean up URL
-      url.searchParams.delete('error');
-      url.searchParams.delete('message');
-      window.history.replaceState({}, '', url.toString());
-    }
-
+    // Initialize Monaco Editor workers
+    setupMonacoWorkers();
+    
     logStore.logSystem('Application initialized', {
       theme,
       platform: navigator.platform,
@@ -185,31 +210,6 @@ export default function App() {
 
     return () => clearTimeout(timeoutId);
   }, []);
-
-  // Show minimal loading during OAuth callback processing
-  if (isAuthCallback) {
-    return (
-      <Layout>
-        <AuthProvider>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '100vh',
-            background: '#000000',
-          }}>
-            <div style={{
-              color: '#fff',
-              fontSize: '18px',
-              fontFamily: 'Inter, sans-serif',
-            }}>
-              Completing sign in...
-            </div>
-          </div>
-        </AuthProvider>
-      </Layout>
-    );
-  }
 
   return (
     <Layout>

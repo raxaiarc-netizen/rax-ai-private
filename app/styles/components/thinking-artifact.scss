@@ -1,0 +1,447 @@
+// ============================================================================
+// Thinking Artifact Styles - Atoms.dev Inspired Design
+// ============================================================================
+
+.thinking-artifact {
+  width: 100%;
+  margin: 12px 0;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(8px);
+  padding: 12px 16px;
+}
+
+// Header with collapsible functionality
+.thinking-header {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 12px;
+  background: transparent;
+  border: none;
+  cursor: default;
+  transition: all 0.2s ease;
+
+  &:hover {
+    .thinking-title {
+      color: rgba(255, 255, 255, 0.95);
+    }
+  }
+}
+
+.thinking-header-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 8px;
+  padding-left: 0;
+  box-sizing: border-box;
+}
+
+.thinking-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.thinking-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  letter-spacing: -0.01em;
+  transition: color 0.2s ease;
+  flex: 1;
+}
+
+.thinking-expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+// Content area - ALWAYS VISIBLE
+.thinking-content {
+  width: 100%;
+  overflow: visible !important;
+  margin-top: 8px;
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  height: auto !important;
+}
+
+// Steps container - ALWAYS VISIBLE
+.thinking-steps {
+  display: flex !important;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  opacity: 1 !important;
+  visibility: visible !important;
+  height: auto !important;
+}
+
+// Individual step
+.thinking-step {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Timeline visualization
+.thinking-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 20px;
+  padding-top: 6px;
+  flex-shrink: 0;
+}
+
+.thinking-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.05);
+
+  &.thinking-dot-complete {
+    background-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
+  }
+
+  &.thinking-dot-running {
+    background: linear-gradient(135deg, #60a5fa 0%, #8b5cf6 100%);
+    box-shadow:
+      0 0 0 0 rgba(96, 165, 250, 0.4),
+      0 0 0 2px rgba(96, 165, 250, 0.2),
+      0 0 8px 2px rgba(96, 165, 250, 0.3),
+      0 0 12px 4px rgba(139, 92, 246, 0.2);
+    animation: pulse-dot 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  &.thinking-dot-pending {
+    background-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.05);
+  }
+
+  &.thinking-dot-failed {
+    background-color: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 0 rgba(96, 165, 250, 0.4),
+      0 0 0 2px rgba(96, 165, 250, 0.2),
+      0 0 8px 2px rgba(96, 165, 250, 0.3),
+      0 0 12px 4px rgba(139, 92, 246, 0.2);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow:
+      0 0 0 0 rgba(96, 165, 250, 0.4),
+      0 0 0 3px rgba(96, 165, 250, 0.3),
+      0 0 12px 4px rgba(96, 165, 250, 0.4),
+      0 0 20px 6px rgba(139, 92, 246, 0.3);
+  }
+}
+
+.thinking-line {
+  border-left: 2px solid rgba(255, 255, 255, 0.1);
+  width: 0;
+  height: 100%;
+  flex: 1;
+  margin-top: 6px;
+}
+
+// Step content
+.thinking-step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: break-word;
+  padding-top: 2px;
+}
+
+.thinking-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+// File action styling
+.thinking-file-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+
+  span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 500;
+  }
+
+  .thinking-filename {
+    background: rgba(255, 255, 255, 0.06);
+    color: #60a5fa;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'SF Mono', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-block;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 1px solid rgba(96, 165, 250, 0.15);
+    font-weight: 500;
+
+    &:hover {
+      background: rgba(96, 165, 250, 0.12);
+      border-color: rgba(96, 165, 250, 0.3);
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// Shell action styling
+.thinking-shell-action {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+
+  span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 500;
+  }
+}
+
+// Start action styling
+.thinking-start-action {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover span {
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 500;
+  }
+}
+
+// Code block styling
+.thinking-code-block {
+  margin-top: 8px;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  backdrop-filter: blur(4px);
+
+  pre {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  code {
+    font-family: 'SF Mono', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    white-space: pre;
+    font-weight: 500;
+  }
+}
+
+// Action item button (for collapsed view)
+.thinking-action-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.thinking-action-item-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fafafa;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  
+  svg {
+    width: 14px;
+    height: 14px;
+    color: #a1a1aa;
+    flex-shrink: 0;
+  }
+  
+  .thinking-action-item-text {
+    color: #a1a1aa;
+    flex-shrink: 0;
+  }
+  
+  .thinking-action-item-secondary {
+    color: #a1a1aa;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// Show more button
+.thinking-show-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: transparent;
+  color: #fafafa;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+// Simple markdown styling for thinking content
+.thinking-insert {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.insert-simple-mdstyle {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #a1a1aa;
+  
+  p {
+    margin: 0;
+    padding: 0;
+  }
+  
+  a {
+    color: #60a5fa;
+    text-decoration: none;
+    
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// Responsive adjustments
+@media (max-width: 768px) {
+  .thinking-artifact {
+    margin: 12px 0;
+  }
+  
+  .thinking-header-content {
+    gap: 8px;
+  }
+  
+  .thinking-step {
+    gap: 6px;
+  }
+  
+  .thinking-timeline {
+    width: 12px;
+  }
+  
+  .thinking-dot {
+    width: 6px;
+    height: 6px;
+  }
+}

@@ -52,3 +52,14 @@ docs/instructions/Roadmap.md
 
 # Allow templates folder
 !templates/
+.env.local
+
+# Elastic Beanstalk Files
+.elasticbeanstalk/*
+!.elasticbeanstalk/*.cfg.yml
+!.elasticbeanstalk/*.global.yml
+dist-electron
+.env.local.dev.backup
+.env.production
+.env.cloudflare.example
+.env.example

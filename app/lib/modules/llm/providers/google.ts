@@ -1,164 +1,71 @@
-import { BaseProvider } from '~/lib/modules/llm/base-provider';
-import type { ModelInfo } from '~/lib/modules/llm/types';
-import type { IProviderSetting } from '~/types/model';
+import { BaseProvider } from '../base-provider';
+import type { ModelInfo } from '../types';
 import type { LanguageModelV1 } from 'ai';
+import type { IProviderSetting } from '~/types/model';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 
 export default class GoogleProvider extends BaseProvider {
-  name = 'Google';
-  getApiKeyLink = 'https://aistudio.google.com/app/apikey';
+    name = 'Google';
+    getApiKeyLink = 'https://aistudio.google.com/app/apikey';
 
-  config = {
-    apiTokenKey: 'GOOGLE_GENERATIVE_AI_API_KEY',
-  };
+    config = {
+        apiTokenKey: 'GOOGLE_GENERATIVE_AI_API_KEY',
+    };
 
-  staticModels: ModelInfo[] = [
-    /*
-     * Gemini 2.5 Pro: Latest and most capable model
-     */
-    {
-      name: 'gemini-2.0-flash-exp',
-      label: 'Gemini 2.5 Pro',
-      provider: 'Google',
-      maxTokenAllowed: 2000000,
-      maxCompletionTokens: 8192,
-    },
+    staticModels: ModelInfo[] = [
+        {
+            name: 'gemini-2.5-flash',
+            label: 'Gemini 2.5 Flash',
+            provider: 'Google',
+            maxTokenAllowed: 1000000,
+            maxCompletionTokens: 8192,
+        },
+        {
+            name: 'gemini-2.0-flash',
+            label: 'Gemini 2.0 Flash',
+            provider: 'Google',
+            maxTokenAllowed: 1000000,
+            maxCompletionTokens: 8192,
+        },
+        {
+            name: 'gemini-1.5-pro',
+            label: 'Gemini 1.5 Pro',
+            provider: 'Google',
+            maxTokenAllowed: 2000000,
+            maxCompletionTokens: 8192,
+        },
+        {
+            name: 'gemini-1.5-flash',
+            label: 'Gemini 1.5 Flash',
+            provider: 'Google',
+            maxTokenAllowed: 1000000,
+            maxCompletionTokens: 8192,
+        },
+    ];
 
-    // Gemini 2.5 Flash: Fast and cost-effective
-    {
-      name: 'gemini-2.0-flash-thinking-exp',
-      label: 'Gemini 2.5 Flash',
-      provider: 'Google',
-      maxTokenAllowed: 1000000,
-      maxCompletionTokens: 8192,
-    },
+    getModelInstance(options: {
+        model: string;
+        serverEnv: any;
+        apiKeys?: Record<string, string>;
+        providerSettings?: Record<string, IProviderSetting>;
+    }): LanguageModelV1 {
+        const { model, serverEnv, apiKeys } = options;
 
-    // Gemini 1.5 Pro: 2M context, 8K output limit (verified from API docs)
-    {
-      name: 'gemini-1.5-pro',
-      label: 'Gemini 1.5 Pro',
-      provider: 'Google',
-      maxTokenAllowed: 2000000,
-      maxCompletionTokens: 8192,
-    },
+        // Get API key from various sources
+        const apiKey =
+            apiKeys?.['Google'] ||
+            apiKeys?.['GOOGLE_GENERATIVE_AI_API_KEY'] ||
+            serverEnv?.GOOGLE_GENERATIVE_AI_API_KEY ||
+            import.meta.env?.GOOGLE_GENERATIVE_AI_API_KEY;
 
-    // Gemini 1.5 Flash: 1M context, 8K output limit, fast and cost-effective
-    {
-      name: 'gemini-1.5-flash',
-      label: 'Gemini 1.5 Flash',
-      provider: 'Google',
-      maxTokenAllowed: 1000000,
-      maxCompletionTokens: 8192,
-    },
-  ];
+        if (!apiKey) {
+            throw new Error('Google API key is required. Please set GOOGLE_GENERATIVE_AI_API_KEY');
+        }
 
-  async getDynamicModels(
-    apiKeys?: Record<string, string>,
-    settings?: IProviderSetting,
-    serverEnv?: Record<string, string>,
-  ): Promise<ModelInfo[]> {
-    const { apiKey } = this.getProviderBaseUrlAndKey({
-      apiKeys,
-      providerSettings: settings,
-      serverEnv: serverEnv as any,
-      defaultBaseUrlKey: '',
-      defaultApiTokenKey: 'GOOGLE_GENERATIVE_AI_API_KEY',
-    });
+        const google = createGoogleGenerativeAI({
+            apiKey,
+        });
 
-    if (!apiKey) {
-      throw `Missing Api Key configuration for ${this.name} provider`;
+        return google(model);
     }
-
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
-      headers: {
-        ['Content-Type']: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch models from Google API: ${response.status} ${response.statusText}`);
-    }
-
-    const res = (await response.json()) as any;
-
-    if (!res.models || !Array.isArray(res.models)) {
-      throw new Error('Invalid response format from Google API');
-    }
-
-    // Filter out models with very low token limits and experimental/unstable models
-    const data = res.models.filter((model: any) => {
-      const hasGoodTokenLimit = (model.outputTokenLimit || 0) > 8000;
-      const isStable = !model.name.includes('exp') || model.name.includes('flash-exp');
-
-      return hasGoodTokenLimit && isStable;
-    });
-
-    return data.map((m: any) => {
-      const modelName = m.name.replace('models/', '');
-
-      // Get accurate context window from Google API
-      let contextWindow = 32000; // default fallback
-
-      if (m.inputTokenLimit && m.outputTokenLimit) {
-        // Use the input limit as the primary context window (typically larger)
-        contextWindow = m.inputTokenLimit;
-      } else if (modelName.includes('gemini-2.0') || modelName.includes('gemini-2.5')) {
-        contextWindow = 1000000; // Gemini 2.0/2.5 has 1M context
-      } else if (modelName.includes('gemini-1.5-pro')) {
-        contextWindow = 2000000; // Gemini 1.5 Pro has 2M context
-      } else if (modelName.includes('gemini-1.5-flash')) {
-        contextWindow = 1000000; // Gemini 1.5 Flash has 1M context
-      } else if (modelName.includes('gemini-pro')) {
-        contextWindow = 32000; // Gemini Pro has 32k context
-      } else if (modelName.includes('gemini-flash')) {
-        contextWindow = 32000; // Gemini Flash has 32k context
-      }
-
-      // Cap at reasonable limits to prevent issues
-      const maxAllowed = 2000000; // 2M tokens max
-      const finalContext = Math.min(contextWindow, maxAllowed);
-
-      // Get completion token limit from Google API
-      let completionTokens = 8192; // default fallback (Gemini 1.5 standard limit)
-
-      if (m.outputTokenLimit && m.outputTokenLimit > 0) {
-        completionTokens = Math.min(m.outputTokenLimit, 128000); // Use API value, cap at reasonable limit
-      }
-
-      return {
-        name: modelName,
-        label: `${m.displayName} (${finalContext >= 1000000 ? Math.floor(finalContext / 1000000) + 'M' : Math.floor(finalContext / 1000) + 'k'} context)`,
-        provider: this.name,
-        maxTokenAllowed: finalContext,
-        maxCompletionTokens: completionTokens,
-      };
-    });
-  }
-
-  getModelInstance(options: {
-    model: string;
-    serverEnv: any;
-    apiKeys?: Record<string, string>;
-    providerSettings?: Record<string, IProviderSetting>;
-  }): LanguageModelV1 {
-    const { model, serverEnv, apiKeys, providerSettings } = options;
-
-    const { apiKey } = this.getProviderBaseUrlAndKey({
-      apiKeys,
-      providerSettings: providerSettings?.[this.name],
-      serverEnv: serverEnv as any,
-      defaultBaseUrlKey: '',
-      defaultApiTokenKey: 'GOOGLE_GENERATIVE_AI_API_KEY',
-    });
-
-    if (!apiKey) {
-      throw new Error(`Missing API key for ${this.name} provider`);
-    }
-
-    const google = createGoogleGenerativeAI({
-      apiKey,
-    });
-
-    return google(model);
-  }
 }

@@ -1,62 +1,63 @@
 /**
- * API endpoint to load project files from R2
+ * API endpoint to load project file content from S3
+ * Migrated from R2 to S3
  */
 import { type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { ProjectService } from '~/lib/db/ProjectService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
+import { S3StorageClient } from '~/lib/storage/s3-client';
 
 export async function loader({ request, context, params }: LoaderFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
-    const r2 = env.PROJECT_FILES as R2Bucket;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    if (!r2) {
-      return json({ error: 'Storage not configured' }, { status: 500 });
-    }
-
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
     const { projectId } = params;
-
     if (!projectId) {
       return json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
+    // Verify project ownership
+    const projectService = new ProjectService(supabase);
+    const project = await projectService.getProjectById(projectId, user.id);
+
+    if (!project) {
+      return json(
+        { error: 'Project not found or access denied' },
+        { status: 404, headers: Object.fromEntries(headers) },
+      );
+    }
+
+    // Initialize S3 client
+    const s3Client = new S3StorageClient({
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      region: env.AWS_REGION,
+      bucket: env.S3_PROJECT_FILES_BUCKET,
+    });
 
     // Get all file metadata
     const fileMetadata = await projectService.getProjectFiles(projectId, user.id);
 
-    // Load file contents from R2
+    // Load file contents from S3
     const filesWithContent = await Promise.all(
       fileMetadata.map(async (file) => {
         try {
-          const object = await r2.get(file.r2_key);
+          const content = await s3Client.get(file.storage_key, !file.is_binary);
 
-          if (!object) {
-            console.warn(`File not found in R2: ${file.r2_key}`);
+          if (!content) {
+            console.warn(`File not found in S3: ${file.storage_key}`);
             return null;
           }
 
-          const content = file.is_binary
-            ? Buffer.from(await object.arrayBuffer()).toString('base64')
-            : await object.text();
-
           return {
             path: file.file_path,
-            content,
+            content: file.is_binary ? (content as Buffer).toString('base64') : content,
             mimeType: file.mime_type,
-            isBinary: file.is_binary === 1,
+            isBinary: file.is_binary,
             size: file.size_bytes,
             hash: file.file_hash,
             updatedAt: file.updated_at,
@@ -71,15 +72,17 @@ export async function loader({ request, context, params }: LoaderFunctionArgs) {
     // Filter out null entries (failed loads)
     const files = filesWithContent.filter((f) => f !== null);
 
-    return json({
+    return json(
+      {
       projectId,
       files,
       totalSize: fileMetadata.reduce((sum, f) => sum + f.size_bytes, 0),
       fileCount: files.length,
-    });
+      },
+      { headers: Object.fromEntries(headers) },
+    );
   } catch (error: any) {
     console.error('Load project files error:', error);
     return json({ error: error.message || 'Failed to load project files' }, { status: 500 });
   }
 }
-

@@ -8,10 +8,13 @@ import { AuthButton } from '~/components/auth/AuthButton.client';
 export function Header() {
   const chat = useStore(chatStore);
 
+  // Debug logging to see what Header receives
+  console.log('[Header] chat.started:', chat.started);
+
   return (
     <header
-      className="flex items-center px-4 h-[var(--header-height)] fixed top-0 left-0 w-full bg-rax-elements-bg-depth-1"
-      style={{ zIndex: 100 }}
+      className="flex items-center h-[var(--header-height)] fixed top-0 left-0 w-full bg-rax-elements-bg-depth-1"
+      style={{ zIndex: 100, paddingLeft: '78px', paddingRight: '1rem' }}
     >
       <div className="flex items-center gap-2 z-logo text-rax-elements-textPrimary">
         <a href="/" className="text-2xl font-semibold text-accent flex items-center cursor-pointer">

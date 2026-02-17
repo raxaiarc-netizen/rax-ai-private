@@ -16,8 +16,7 @@ const messageParser = new EnhancedStreamingMessageParser({
     },
     onArtifactClose: (data) => {
       logger.trace('onArtifactClose');
-
-      workbenchStore.updateArtifact(data, { closed: true });
+      // Artifacts are always visible - no closed state anymore
     },
     onActionOpen: (data) => {
       logger.trace('onActionOpen', data.action);

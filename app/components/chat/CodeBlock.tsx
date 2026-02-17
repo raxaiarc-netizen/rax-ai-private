@@ -11,7 +11,7 @@ interface CodeBlockProps {
   className?: string;
   code: string;
   language?: BundledLanguage | SpecialLanguage;
-  theme?: 'light-plus' | 'dark-plus';
+  theme?: 'dark-plus';
   disableCopy?: boolean;
 }
 

@@ -1,17 +1,123 @@
-.Toastify__toast {
-  --at-apply: shadow-md;
-
-  background-color: var(--rax-elements-bg-depth-2);
-  color: var(--rax-elements-textPrimary);
-  border: 1px solid var(--rax-elements-borderColor);
+.Toastify__toast-container {
+  z-index: 99999; // Ensure it's above everything
+  padding: 1.5rem;
+  width: auto; // Allow auto width
+  max-width: 420px;
 }
 
+.Toastify__toast {
+  --at-apply: shadow-xl;
+
+  // Apple-style Glassmorphism (Dark)
+  background-color: rgba(28, 28, 30, 0.85) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  
+  color: #ffffff;
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 12px 16px;
+  
+  // Apple Typography
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  
+  min-height: 52px;
+  margin-bottom: 12px;
+  
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06),
+    0 12px 24px -4px rgba(0, 0, 0, 0.25) !important;
+    
+  overflow: hidden;
+  cursor: default;
+}
+
+.Toastify__toast-body {
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+// Icon Container
+.Toastify__toast-icon {
+  flex-shrink: 0;
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 2px;
+}
+
+// Custom Close Button
 .Toastify__close-button {
-  color: var(--rax-elements-item-contentDefault);
+  color: rgba(255, 255, 255, 0.3);
   opacity: 1;
-  transition: none;
+  transition: all 0.2s ease;
+  align-self: center;
+  padding: 4px;
+  margin-left: 4px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
   &:hover {
-    color: var(--rax-elements-item-contentActive);
+    color: rgba(255, 255, 255, 0.9);
+    background-color: rgba(255, 255, 255, 0.1);
   }
+  
+  // Target the icon div inside
+  & > div {
+    font-size: 14px !important; // Override utility classes
+  }
+}
+
+// Minimal Progress Bar
+.Toastify__progress-bar {
+  height: 2px;
+  bottom: 0;
+  opacity: 0.7;
+  // Use Apple-like gradient
+  background: linear-gradient(
+    to right,
+    #0a84ff,
+    #5e5ce6
+  );
+  background-color: transparent;
+}
+
+// Remove legacy borders
+.Toastify__toast--success,
+.Toastify__toast--error,
+.Toastify__toast--warning,
+.Toastify__toast--info {
+  border-left: none;
+}
+
+// Specific Icon Styling (Overrides utility classes in Chat.client.tsx)
+.Toastify__toast--success .Toastify__toast-icon > div {
+  color: #32d74b !important; // Apple Green
+  font-size: 18px !important;
+}
+
+.Toastify__toast--error .Toastify__toast-icon > div {
+  color: #ff453a !important; // Apple Red
+  font-size: 18px !important;
+}
+
+.Toastify__toast--warning .Toastify__toast-icon > div {
+  color: #ff9f0a !important; // Apple Orange
+  font-size: 18px !important;
+}
+
+.Toastify__toast--info .Toastify__toast-icon > div {
+  color: #0a84ff !important; // Apple Blue
+  font-size: 18px !important;
 }

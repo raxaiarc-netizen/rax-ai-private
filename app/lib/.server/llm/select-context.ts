@@ -81,7 +81,7 @@ export async function selectContext(props: {
   let filePaths = getFilePaths(files || {});
   filePaths = filePaths.filter((x) => {
     const relPath = x.replace('/home/project/', '');
-    return !ig.ignores(relPath);
+    return relPath && !relPath.startsWith('/') && !ig.ignores(relPath);
   });
 
   let context = '';
@@ -235,9 +235,14 @@ export async function selectContext(props: {
 
 export function getFilePaths(files: FileMap) {
   let filePaths = Object.keys(files);
+
+  // Only include paths that are actual project files under /home/project/
+  // Filter out entries like /home or /home/project themselves
+  filePaths = filePaths.filter((x) => x.startsWith('/home/project/'));
+
   filePaths = filePaths.filter((x) => {
     const relPath = x.replace('/home/project/', '');
-    return !ig.ignores(relPath);
+    return relPath && !ig.ignores(relPath);
   });
 
   return filePaths;

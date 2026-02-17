@@ -1,0 +1,35 @@
+// AI Progress Text Animations - Inline in Messages
+
+@keyframes rax-fade-pulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+// Style the progress text inline in messages
+.rax-progress-text {
+  display: inline-block;
+  color: rgba(255, 255, 255, 1) !important; // White
+  font-weight: 400;
+  font-style: italic;
+  animation: rax-fade-pulse 2s ease-in-out infinite;
+  padding: 0.25rem 0;
+  text-shadow: none !important; // Remove any glow
+  filter: none !important; // Remove any filters
+}
+
+// Specific styling for markdown renderer with higher specificity
+:global {
+  // Target progress text within markdown content
+  .markdown-body .rax-progress-text,
+  .prose .rax-progress-text,
+  div.rax-progress-text {
+    color: rgba(255, 255, 255, 1) !important;
+    animation: rax-fade-pulse 2s ease-in-out infinite !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+}

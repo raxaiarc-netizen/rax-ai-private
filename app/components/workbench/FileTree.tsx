@@ -11,7 +11,7 @@ import { path } from '~/utils/path';
 
 const logger = createScopedLogger('FileTree');
 
-const NODE_PADDING_LEFT = 8;
+const NODE_PADDING_LEFT = 22;
 const DEFAULT_HIDDEN_FILES = [/\/node_modules\//, /\/\.next/, /\/\.astro/];
 
 interface Props {
@@ -143,7 +143,8 @@ export const FileTree = memo(
     };
 
     return (
-      <div className={classNames('text-sm', className, 'overflow-y-auto modern-scrollbar')}>
+      <div className={classNames('text-sm w-full h-full pr-2', className, 'overflow-y-auto modern-scrollbar')}>
+        <div className="fileTreeContent">
         {filteredFileList.map((fileOrFolder) => {
           switch (fileOrFolder.kind) {
             case 'file': {
@@ -190,6 +191,7 @@ export const FileTree = memo(
             }
           }
         })}
+        </div>
       </div>
     );
   },
@@ -593,29 +595,31 @@ function Folder({ folder, collapsed, selected = false, onCopyPath, onCopyRelativ
 
   return (
     <FileContextMenu onCopyPath={onCopyPath} onCopyRelativePath={onCopyRelativePath} fullPath={folder.fullPath}>
-      <NodeButton
-        className={classNames('group', {
-          'bg-transparent text-rax-elements-item-contentDefault hover:text-rax-elements-item-contentActive hover:bg-rax-elements-item-backgroundActive':
-            !selected,
-          'bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent': selected,
-        })}
-        depth={folder.depth}
-        iconClasses={classNames({
-          'i-ph:caret-right scale-98': collapsed,
-          'i-ph:caret-down scale-98': !collapsed,
-        })}
-        onClick={onClick}
-      >
-        <div className="flex items-center w-full">
-          <div className="flex-1 truncate pr-2">{folder.name}</div>
-          {isLocked && (
-            <span
-              className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
-              title={'Folder is locked'}
-            />
-          )}
-        </div>
-      </NodeButton>
+      <div className="treeItemDir">
+        <NodeButton
+          className={classNames('group treeItem text-sm', {
+            'bg-transparent text-rax-elements-item-contentDefault hover:text-rax-elements-item-contentActive hover:bg-primary/25':
+              !selected,
+            'bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent': selected,
+          })}
+          depth={folder.depth}
+          iconClasses={classNames('i-ph:caret-right-light', {
+            'transform-gpu transition-transform duration-150': true,
+          })}
+          iconStyle={{ transform: collapsed ? 'rotate(0deg)' : 'rotate(90deg)' }}
+          onClick={onClick}
+        >
+          <div className="flex items-center w-full">
+            <div className="flex-1 truncate ml-1">{folder.name}</div>
+            {isLocked && (
+              <span
+                className={classNames('shrink-0', 'i-ph:lock-simple scale-80 text-red-500')}
+                title={'Folder is locked'}
+              />
+            )}
+          </div>
+        </NodeButton>
+      </div>
     </FileContextMenu>
   );
 }
@@ -694,23 +698,23 @@ function File({
   return (
     <FileContextMenu onCopyPath={onCopyPath} onCopyRelativePath={onCopyRelativePath} fullPath={fullPath}>
       <NodeButton
-        className={classNames('group', {
-          'bg-transparent hover:bg-rax-elements-item-backgroundActive text-rax-elements-item-contentDefault':
+        className={classNames('group treeItem text-sm', {
+          'bg-transparent hover:bg-primary/25 text-rax-elements-item-contentDefault':
             !selected,
-          'bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent': selected,
+          'bg-rax-elements-item-backgroundAccent text-rax-elements-item-contentAccent isActive': selected,
         })}
         depth={depth}
-        iconClasses={classNames('i-ph:file-duotone scale-98', {
+        iconClasses={classNames(getFileIcon(name), {
           'group-hover:text-rax-elements-item-contentActive': !selected,
         })}
         onClick={onClick}
       >
         <div
-          className={classNames('flex items-center', {
+          className={classNames('flex items-center w-full', {
             'group-hover:text-rax-elements-item-contentActive': !selected,
           })}
         >
-          <div className="flex-1 truncate pr-2">{name}</div>
+          <div className="flex-1 truncate ml-1" title={name}>{name}</div>
           <div className="flex items-center gap-1">
             {showStats && (
               <div className="flex items-center gap-1 text-xs">
@@ -738,22 +742,149 @@ interface ButtonProps {
   children: ReactNode;
   className?: string;
   onClick?: () => void;
+  iconStyle?: React.CSSProperties;
 }
 
-function NodeButton({ depth, iconClasses, onClick, className, children }: ButtonProps) {
+function NodeButton({ depth, iconClasses, onClick, className, children, iconStyle }: ButtonProps) {
   return (
     <button
       className={classNames(
-        'flex items-center gap-1.5 w-full pr-2 border-2 border-transparent text-faded py-0.5',
+        'flex items-center w-full pr-2 border-2 border-transparent py-0.5 rounded-md transition-colors',
         className,
       )}
-      style={{ paddingLeft: `${6 + depth * NODE_PADDING_LEFT}px` }}
+      style={{ paddingLeft: `${depth * NODE_PADDING_LEFT}px` }}
       onClick={() => onClick?.()}
     >
-      <div className={classNames('scale-120 shrink-0', iconClasses)}></div>
-      <div className="truncate w-full text-left">{children}</div>
+      <div 
+        className="size-6 flexcenter flex-shrink-0"
+        style={iconStyle}
+      >
+        <div 
+          className={classNames('flex-shrink-0 mx-1', iconClasses)} 
+          style={{ width: '16px', height: '16px' }}
+        ></div>
+      </div>
+      <div className="flex-1 truncate text-left w-full">{children}</div>
     </button>
   );
+}
+
+// Helper function to get file icon based on filename or extension
+function getFileIcon(fileName: string): string {
+  const lowerName = fileName.toLowerCase();
+  
+  // Check for specific filenames first
+  const filenameMap: Record<string, string> = {
+    // Package managers
+    'package.json': 'i-ph:cube-light',
+    'package-lock.json': 'i-ph:lock-simple-light',
+    'pnpm-lock.yaml': 'i-ph:lock-simple-light',
+    'yarn.lock': 'i-ph:lock-simple-light',
+    
+    // Config files
+    'tsconfig.json': 'i-ph:file-ts-light',
+    'tsconfig.app.json': 'i-ph:file-ts-light',
+    'tsconfig.node.json': 'i-ph:file-ts-light',
+    'vite.config.ts': 'i-ph:lightning-light',
+    'vite.config.js': 'i-ph:lightning-light',
+    'tailwind.config.js': 'i-ph:file-css-light',
+    'tailwind.config.ts': 'i-ph:file-css-light',
+    'postcss.config.js': 'i-ph:file-css-light',
+    'eslint.config.js': 'i-ph:check-circle-light',
+    '.prettierrc': 'i-ph:check-circle-light',
+    '.eslintrc': 'i-ph:check-circle-light',
+    '.eslintrc.json': 'i-ph:check-circle-light',
+    
+    // Git files
+    '.gitignore': 'i-ph:git-branch-light',
+    '.gitattributes': 'i-ph:git-branch-light',
+    
+    // Documentation
+    'readme.md': 'i-ph:file-text-light',
+    'readme': 'i-ph:file-text-light',
+    'license': 'i-ph:file-text-light',
+    'license.md': 'i-ph:file-text-light',
+    
+    // Environment
+    '.env': 'i-ph:key-light',
+    '.env.local': 'i-ph:key-light',
+    '.env.development': 'i-ph:key-light',
+    '.env.production': 'i-ph:key-light',
+    
+    // Other
+    'index.html': 'i-ph:file-html-light',
+  };
+  
+  if (filenameMap[lowerName]) {
+    return filenameMap[lowerName];
+  }
+  
+  // Then check by extension
+  const extension = lowerName.split('.').pop() || '';
+  
+  const extensionMap: Record<string, string> = {
+    // HTML/CSS
+    'html': 'i-ph:file-html-light',
+    'htm': 'i-ph:file-html-light',
+    'css': 'i-ph:file-css-light',
+    'scss': 'i-ph:file-css-light',
+    'sass': 'i-ph:file-css-light',
+    'less': 'i-ph:file-css-light',
+    
+    // JavaScript/TypeScript
+    'js': 'i-ph:file-js-light',
+    'mjs': 'i-ph:file-js-light',
+    'cjs': 'i-ph:file-js-light',
+    'jsx': 'i-ph:file-jsx-light',
+    'ts': 'i-ph:file-ts-light',
+    'mts': 'i-ph:file-ts-light',
+    'cts': 'i-ph:file-ts-light',
+    'tsx': 'i-ph:file-tsx-light',
+    
+    // Data formats
+    'json': 'i-ph:brackets-curly-light',
+    'yaml': 'i-ph:file-light',
+    'yml': 'i-ph:file-light',
+    'toml': 'i-ph:file-light',
+    'xml': 'i-ph:code-light',
+    
+    // Documentation
+    'md': 'i-ph:file-text-light',
+    'mdx': 'i-ph:file-text-light',
+    'txt': 'i-ph:file-text-light',
+    
+    // Images
+    'png': 'i-ph:image-light',
+    'jpg': 'i-ph:image-light',
+    'jpeg': 'i-ph:image-light',
+    'gif': 'i-ph:image-light',
+    'svg': 'i-ph:image-light',
+    'webp': 'i-ph:image-light',
+    'ico': 'i-ph:image-light',
+    
+    // Other programming languages
+    'py': 'i-ph:file-py-light',
+    'java': 'i-ph:file-light',
+    'c': 'i-ph:file-c-light',
+    'cpp': 'i-ph:file-cpp-light',
+    'go': 'i-ph:file-light',
+    'rs': 'i-ph:file-light',
+    'php': 'i-ph:file-light',
+    'rb': 'i-ph:file-light',
+    
+    // Shell
+    'sh': 'i-ph:terminal-window-light',
+    'bash': 'i-ph:terminal-window-light',
+    'zsh': 'i-ph:terminal-window-light',
+    
+    // Archives
+    'zip': 'i-ph:file-zip-light',
+    'tar': 'i-ph:file-zip-light',
+    'gz': 'i-ph:file-zip-light',
+    '7z': 'i-ph:file-zip-light',
+  };
+  
+  return extensionMap[extension] || 'i-ph:file-light';
 }
 
 type Node = FileNode | FolderNode;

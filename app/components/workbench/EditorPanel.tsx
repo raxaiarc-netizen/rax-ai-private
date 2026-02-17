@@ -1,15 +1,12 @@
 import { useStore } from '@nanostores/react';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, Suspense, lazy } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import * as Tabs from '@radix-ui/react-tabs';
-import {
-  CodeMirrorEditor,
-  type EditorDocument,
-  type EditorSettings,
-  type OnChangeCallback as OnEditorChange,
-  type OnSaveCallback as OnEditorSave,
-  type OnScrollCallback as OnEditorScroll,
+import type {
+  OnChangeCallback as OnEditorChange,
+  OnSaveCallback as OnEditorSave,
+  OnScrollCallback as OnEditorScroll,
 } from '~/components/editor/codemirror/CodeMirrorEditor';
+import type { EditorDocument, EditorSettings } from '~/components/editor/monaco/MonacoEditor';
 import { PanelHeader } from '~/components/ui/PanelHeader';
 import { PanelHeaderButton } from '~/components/ui/PanelHeaderButton';
 import type { FileMap } from '~/lib/stores/files';
@@ -20,11 +17,14 @@ import { renderLogger } from '~/utils/logger';
 import { isMobile } from '~/utils/mobile';
 import { FileBreadcrumb } from './FileBreadcrumb';
 import { FileTree } from './FileTree';
-import { DEFAULT_TERMINAL_SIZE, TerminalTabs } from './terminal/TerminalTabs';
-import { workbenchStore } from '~/lib/stores/workbench';
-import { Search } from './Search'; // <-- Ensure Search is imported
-import { classNames } from '~/utils/classNames'; // <-- Import classNames if not already present
-import { LockManager } from './LockManager'; // <-- Import LockManager
+import { ExportChatButton } from '~/components/chat/chatExportAndImport/ExportChatButton';
+
+// Lazy load Monaco Editor for better initial page load performance
+const MonacoEditor = lazy(() => 
+  import('~/components/editor/monaco/MonacoEditor').then(module => ({
+    default: module.MonacoEditor
+  }))
+);
 
 interface EditorPanelProps {
   files?: FileMap;
@@ -38,9 +38,9 @@ interface EditorPanelProps {
   onFileSelect?: (value?: string) => void;
   onFileSave?: OnEditorSave;
   onFileReset?: () => void;
+  exportChat?: () => void;
+  onMonacoReady?: () => void;
 }
-
-const DEFAULT_EDITOR_SIZE = 100 - DEFAULT_TERMINAL_SIZE;
 
 const editorSettings: EditorSettings = { tabSize: 2 };
 
@@ -57,11 +57,12 @@ export const EditorPanel = memo(
     onEditorScroll,
     onFileSave,
     onFileReset,
+    exportChat,
+    onMonacoReady,
   }: EditorPanelProps) => {
     renderLogger.trace('EditorPanel');
 
     const theme = useStore(themeStore);
-    const showTerminal = useStore(workbenchStore.showTerminal);
 
     const activeFileSegments = useMemo(() => {
       if (!editorDocument) {
@@ -81,64 +82,19 @@ export const EditorPanel = memo(
     }, [editorDocument, unsavedFiles]);
 
     return (
-      <PanelGroup direction="vertical">
-        <Panel defaultSize={showTerminal ? DEFAULT_EDITOR_SIZE : 100} minSize={20}>
-          <PanelGroup direction="horizontal">
-            <Panel defaultSize={20} minSize={15} collapsible className="border-r border-rax-elements-borderColor">
-              <div className="h-full">
-                <Tabs.Root defaultValue="files" className="flex flex-col h-full">
-                  <PanelHeader className="w-full text-sm font-medium text-rax-elements-textSecondary px-1">
-                    <div className="h-full flex-shrink-0 flex items-center justify-between w-full">
-                      <Tabs.List className="h-full flex-shrink-0 flex items-center">
-                        <Tabs.Trigger
-                          value="files"
-                          className={classNames(
-                            'h-full bg-transparent hover:bg-rax-elements-background-depth-3 py-0.5 px-2 rounded-lg text-sm font-medium text-rax-elements-textTertiary hover:text-rax-elements-textPrimary data-[state=active]:text-rax-elements-textPrimary',
-                          )}
-                        >
-                          Files
-                        </Tabs.Trigger>
-                        <Tabs.Trigger
-                          value="search"
-                          className={classNames(
-                            'h-full bg-transparent hover:bg-rax-elements-background-depth-3 py-0.5 px-2 rounded-lg text-sm font-medium text-rax-elements-textTertiary hover:text-rax-elements-textPrimary data-[state=active]:text-rax-elements-textPrimary',
-                          )}
-                        >
-                          Search
-                        </Tabs.Trigger>
-                        <Tabs.Trigger
-                          value="locks"
-                          className={classNames(
-                            'h-full bg-transparent hover:bg-rax-elements-background-depth-3 py-0.5 px-2 rounded-lg text-sm font-medium text-rax-elements-textTertiary hover:text-rax-elements-textPrimary data-[state=active]:text-rax-elements-textPrimary',
-                          )}
-                        >
-                          Locks
-                        </Tabs.Trigger>
-                      </Tabs.List>
-                    </div>
-                  </PanelHeader>
-
-                  <Tabs.Content value="files" className="flex-grow overflow-auto focus-visible:outline-none">
-                    <FileTree
-                      className="h-full"
-                      files={files}
-                      hideRoot
-                      unsavedFiles={unsavedFiles}
-                      fileHistory={fileHistory}
-                      rootFolder={WORK_DIR}
-                      selectedFile={selectedFile}
-                      onFileSelect={onFileSelect}
-                    />
-                  </Tabs.Content>
-
-                  <Tabs.Content value="search" className="flex-grow overflow-auto focus-visible:outline-none">
-                    <Search />
-                  </Tabs.Content>
-
-                  <Tabs.Content value="locks" className="flex-grow overflow-auto focus-visible:outline-none">
-                    <LockManager />
-                  </Tabs.Content>
-                </Tabs.Root>
+      <PanelGroup direction="horizontal">
+            <Panel defaultSize={20} minSize={15} maxSize={35} collapsible className="border-r border-rax-elements-borderColor" style={{ minWidth: '244px', maxWidth: '500px' }}>
+              <div className="h-full w-full overflow-hidden">
+                <FileTree
+                  className="h-full"
+                  files={files}
+                  hideRoot
+                  unsavedFiles={unsavedFiles}
+                  fileHistory={fileHistory}
+                  rootFolder={WORK_DIR}
+                  selectedFile={selectedFile}
+                  onFileSelect={onFileSelect}
+                />
               </div>
             </Panel>
 
@@ -163,24 +119,36 @@ export const EditorPanel = memo(
                   </div>
                 )}
               </PanelHeader>
-              <div className="h-full flex-1 overflow-hidden modern-scrollbar">
-                <CodeMirrorEditor
-                  theme={theme}
-                  editable={!isStreaming && editorDocument !== undefined}
-                  settings={editorSettings}
-                  doc={editorDocument}
-                  autoFocusOnDocumentChange={!isMobile()}
-                  onScroll={onEditorScroll}
-                  onChange={onEditorChange}
-                  onSave={onFileSave}
-                />
+              <div className="h-full flex-1 overflow-hidden modern-scrollbar relative">
+                <Suspense
+                  fallback={
+                    <div className="flex items-center justify-center h-full bg-rax-elements-background-depth-1">
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-8 h-8 border-2 border-rax-elements-textTertiary border-t-accent-500 rounded-full animate-spin" />
+                        <p className="text-rax-elements-textSecondary text-sm">Loading Monaco Editor...</p>
+                      </div>
+                    </div>
+                  }
+                >
+                  <MonacoEditor
+                    theme={theme}
+                    editable={!isStreaming && editorDocument !== undefined}
+                    settings={editorSettings}
+                    doc={editorDocument}
+                    autoFocusOnDocumentChange={!isMobile()}
+                    onScroll={onEditorScroll}
+                    onChange={onEditorChange}
+                    onSave={onFileSave}
+                    onReady={onMonacoReady}
+                  />
+                </Suspense>
+                {/* Export button positioned at bottom right */}
+                <div className="absolute bottom-4 right-4 z-10">
+                  <ExportChatButton exportChat={exportChat} />
+                </div>
               </div>
             </Panel>
           </PanelGroup>
-        </Panel>
-        <PanelResizeHandle />
-        <TerminalTabs />
-      </PanelGroup>
     );
   },
 );

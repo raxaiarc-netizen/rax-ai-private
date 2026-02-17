@@ -103,89 +103,114 @@ export const AssistantMessage = memo(
     ) as ToolCallAnnotation[];
 
     return (
-      <div className="overflow-hidden w-full">
-        <>
-          <div className=" flex gap-2 items-center text-sm text-rax-elements-textSecondary mb-2">
-            {(codeContext || chatSummary) && (
-              <Popover side="right" align="start" trigger={<div className="i-ph:info" />}>
-                {chatSummary && (
-                  <div className="max-w-chat">
-                    <div className="summary max-h-96 flex flex-col">
-                      <h2 className="border border-rax-elements-borderColor rounded-md p4">Summary</h2>
-                      <div style={{ zoom: 0.7 }} className="overflow-y-auto m4">
-                        <Markdown>{chatSummary}</Markdown>
-                      </div>
-                    </div>
-                    {codeContext && (
-                      <div className="code-context flex flex-col p4 border border-rax-elements-borderColor rounded-md">
-                        <h2>Context</h2>
-                        <div className="flex gap-4 mt-4 rax" style={{ zoom: 0.6 }}>
-                          {codeContext.map((x) => {
-                            const normalized = normalizedFilePath(x);
-                            return (
-                              <Fragment key={normalized}>
-                                <code
-                                  className="bg-rax-elements-artifacts-inlineCode-background text-rax-elements-artifacts-inlineCode-text px-1.5 py-1 rounded-md text-rax-elements-item-contentAccent hover:underline cursor-pointer"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    openArtifactInWorkbench(normalized);
-                                  }}
-                                >
-                                  {normalized}
-                                </code>
-                              </Fragment>
-                            );
-                          })}
+      <div className="message-group ai-message group">
+        {/* Message Header with Avatar */}
+        <div className="message-group-title">
+          <div className="message-header-content">
+            {/* Avatar */}
+            <div className="message-avatar">
+              <div className="avatar-inner">
+                <img 
+                  src="/favicon.png" 
+                  alt="Rax AI" 
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+            
+            {/* Title and Role */}
+            <div className="message-title-section">
+              <span className="message-name">Rax</span>
+              <div className="message-divider"></div>
+              <span className="message-role">AI Assistant</span>
+              <span className="message-timestamp hidden group-hover:block">
+                {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+            
+            {/* Info and Actions */}
+            {(codeContext || chatSummary || usage || onRewind || onFork) && (
+              <div className="message-actions">
+                {(codeContext || chatSummary) && (
+                  <Popover side="right" align="start" trigger={<div className="i-ph:info" />}>
+                    {chatSummary && (
+                      <div className="max-w-chat">
+                        <div className="summary max-h-96 flex flex-col">
+                          <h2 className="border border-rax-elements-borderColor rounded-md p4">Summary</h2>
+                          <div style={{ zoom: 0.7 }} className="overflow-y-auto m4">
+                            <Markdown>{chatSummary}</Markdown>
+                          </div>
                         </div>
+                        {codeContext && (
+                          <div className="code-context flex flex-col p4 border border-rax-elements-borderColor rounded-md">
+                            <h2>Context</h2>
+                            <div className="flex gap-4 mt-4 rax" style={{ zoom: 0.6 }}>
+                              {codeContext.map((x) => {
+                                const normalized = normalizedFilePath(x);
+                                return (
+                                  <Fragment key={normalized}>
+                                    <code
+                                      className="bg-rax-elements-artifacts-inlineCode-background text-rax-elements-artifacts-inlineCode-text px-1.5 py-1 rounded-md text-rax-elements-item-contentAccent hover:underline cursor-pointer"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        openArtifactInWorkbench(normalized);
+                                      }}
+                                    >
+                                      {normalized}
+                                    </code>
+                                  </Fragment>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </Popover>
                 )}
-                <div className="context"></div>
-              </Popover>
+                {(onRewind || onFork) && messageId && (
+                  <>
+                    {onRewind && (
+                      <WithTooltip tooltip="Revert to this message">
+                        <button
+                          onClick={() => onRewind(messageId)}
+                          className="message-action-btn i-ph:arrow-u-up-left"
+                        />
+                      </WithTooltip>
+                    )}
+                    {onFork && (
+                      <WithTooltip tooltip="Fork chat from this message">
+                        <button
+                          onClick={() => onFork(messageId)}
+                          className="message-action-btn i-ph:git-fork"
+                        />
+                      </WithTooltip>
+                    )}
+                  </>
+                )}
+              </div>
             )}
-            <div className="flex w-full items-center justify-between">
-              {usage && (
-                <div>
-                  Tokens: {usage.totalTokens} (prompt: {usage.promptTokens}, completion: {usage.completionTokens})
-                </div>
-              )}
-              {(onRewind || onFork) && messageId && (
-                <div className="flex gap-2 flex-col lg:flex-row ml-auto">
-                  {onRewind && (
-                    <WithTooltip tooltip="Revert to this message">
-                      <button
-                        onClick={() => onRewind(messageId)}
-                        key="i-ph:arrow-u-up-left"
-                        className="i-ph:arrow-u-up-left text-xl text-rax-elements-textSecondary hover:text-rax-elements-textPrimary transition-colors"
-                      />
-                    </WithTooltip>
-                  )}
-                  {onFork && (
-                    <WithTooltip tooltip="Fork chat from this message">
-                      <button
-                        onClick={() => onFork(messageId)}
-                        key="i-ph:git-fork"
-                        className="i-ph:git-fork text-xl text-rax-elements-textSecondary hover:text-rax-elements-textPrimary transition-colors"
-                      />
-                    </WithTooltip>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
-        </>
-        <Markdown append={append} chatMode={chatMode} setChatMode={setChatMode} model={model} provider={provider} html>
-          {content}
-        </Markdown>
-        {toolInvocations && toolInvocations.length > 0 && (
-          <ToolInvocations
-            toolInvocations={toolInvocations}
-            toolCallAnnotations={toolCallAnnotations}
-            addToolResult={addToolResult}
-          />
-        )}
+        </div>
+        
+        {/* Message Content */}
+        <div className="message-group-content">
+          <div className="message-content-wrapper">
+            <div style={{ overflow: 'visible', overflowWrap: 'break-word', wordWrap: 'break-word', wordBreak: 'break-word' }}>
+              <Markdown append={append} chatMode={chatMode} setChatMode={setChatMode} model={model} provider={provider} html>
+                {content}
+              </Markdown>
+            </div>
+            {toolInvocations && toolInvocations.length > 0 && (
+              <ToolInvocations
+                toolInvocations={toolInvocations}
+                toolCallAnnotations={toolCallAnnotations}
+                addToolResult={addToolResult}
+              />
+            )}
+          </div>
+        </div>
       </div>
     );
   },

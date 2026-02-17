@@ -26,30 +26,6 @@ const integrations: Integration[] = [
     connected: false,
     status: 'disconnected',
   },
-  {
-    id: 'gitlab',
-    name: 'GitLab',
-    icon: 'i-ph:gitlab-logo',
-    description: 'Connect your GitLab repositories',
-    connected: false,
-    status: 'disconnected',
-  },
-  {
-    id: 'vercel',
-    name: 'Vercel',
-    icon: 'i-ph:triangle',
-    description: 'Deploy to Vercel',
-    connected: false,
-    status: 'disconnected',
-  },
-  {
-    id: 'netlify',
-    name: 'Netlify',
-    icon: 'i-ph:diamond',
-    description: 'Deploy to Netlify',
-    connected: false,
-    status: 'disconnected',
-  },
 ];
 
 export function IntegrationsSettings() {

@@ -1,9 +1,6 @@
-export interface ITerminal {
-  readonly cols?: number;
-  readonly rows?: number;
+import type { Terminal as XTerm } from '@xterm/xterm';
 
-  reset: () => void;
-  write: (data: string) => void;
-  onData: (cb: (data: string) => void) => void;
-  input: (data: string) => void;
+// Use XTerm's interface for full compatibility
+export interface ITerminal extends XTerm {
+  // XTerm already provides all necessary methods
 }

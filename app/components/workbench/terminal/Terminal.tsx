@@ -20,11 +20,12 @@ export interface TerminalProps {
   id: string;
   onTerminalReady?: (terminal: XTerm) => void;
   onTerminalResize?: (cols: number, rows: number) => void;
+  onTerminalReset?: () => void;
 }
 
 export const Terminal = memo(
   forwardRef<TerminalRef, TerminalProps>(
-    ({ className, theme, readonly, id, onTerminalReady, onTerminalResize }, ref) => {
+    ({ className, theme, readonly, id, onTerminalReady, onTerminalResize, onTerminalReset }, ref) => {
       const terminalElementRef = useRef<HTMLDivElement>(null);
       const terminalRef = useRef<XTerm>();
       const fitAddonRef = useRef<FitAddon>();
@@ -42,10 +43,12 @@ export const Terminal = memo(
           convertEol: true,
           disableStdin: readonly,
           theme: getTerminalTheme(readonly ? { cursor: '#00000000' } : {}),
-          fontSize: 12,
-          fontFamily: 'Menlo, courier-new, courier, monospace',
+          fontSize: 13,
+          fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+          fontWeight: '400',
+          lineHeight: 1.2,
           allowProposedApi: true,
-          scrollback: 1000,
+          scrollback: 5000,
 
           // Enable better clipboard handling
           rightClickSelectsWord: true,
@@ -53,7 +56,7 @@ export const Terminal = memo(
 
         terminalRef.current = terminal;
 
-        // Error handling for addon loading
+        // Error handling for addon loading with recovery mechanism
         try {
           terminal.loadAddon(fitAddon);
           terminal.loadAddon(webLinksAddon);
@@ -61,11 +64,12 @@ export const Terminal = memo(
         } catch (error) {
           logger.error(`Failed to initialize terminal [${id}]:`, error);
 
-          // Attempt recovery
+          // Attempt recovery after 100ms
           setTimeout(() => {
             try {
               terminal.open(element);
               fitAddon.fit();
+              logger.info(`Terminal recovery successful [${id}]`);
             } catch (retryError) {
               logger.error(`Terminal recovery failed [${id}]:`, retryError);
             }
@@ -73,11 +77,19 @@ export const Terminal = memo(
         }
 
         const resizeObserver = new ResizeObserver((entries) => {
-          // Debounce resize events
+          // Debounce resize events to prevent excessive calls
           if (entries.length > 0) {
             try {
               fitAddon.fit();
-              onTerminalResize?.(terminal.cols, terminal.rows);
+              const cols = terminal.cols;
+              const rows = terminal.rows;
+
+              // Validate dimensions before calling callback
+              if (cols > 0 && rows > 0 && Number.isFinite(cols) && Number.isFinite(rows)) {
+                onTerminalResize?.(cols, rows);
+              } else {
+                logger.warn(`Invalid terminal dimensions [${id}]: cols=${cols}, rows=${rows}`);
+              }
             } catch (error) {
               logger.error(`Resize error [${id}]:`, error);
             }
@@ -87,45 +99,56 @@ export const Terminal = memo(
         resizeObserverRef.current = resizeObserver;
         resizeObserver.observe(element);
 
-        logger.debug(`Attach [${id}]`);
+        logger.debug(`Terminal attached [${id}]`);
 
         onTerminalReady?.(terminal);
 
         return () => {
           try {
+            logger.debug(`Terminal cleanup [${id}]`);
             resizeObserver.disconnect();
             terminal.dispose();
           } catch (error) {
             logger.error(`Cleanup error [${id}]:`, error);
           }
         };
-      }, []);
+      }, []); // Empty deps - only run once
 
       useEffect(() => {
-        const terminal = terminalRef.current!;
+        const terminal = terminalRef.current;
 
-        // we render a transparent cursor in case the terminal is readonly
+        if (!terminal) {
+          return;
+        }
+
+        // Update theme and readonly state
         terminal.options.theme = getTerminalTheme(readonly ? { cursor: '#00000000' } : {});
-
         terminal.options.disableStdin = readonly;
       }, [theme, readonly]);
 
-      useImperativeHandle(ref, () => {
-        return {
-          reloadStyles: () => {
-            const terminal = terminalRef.current;
+      useImperativeHandle(
+        ref,
+        () => {
+          return {
+            reloadStyles: () => {
+              const terminal = terminalRef.current;
 
-            if (terminal) {
-              terminal.options.theme = getTerminalTheme(readonly ? { cursor: '#00000000' } : {});
-            }
-          },
-          getTerminal: () => {
-            return terminalRef.current;
-          },
-        };
-      }, [readonly]);
+              if (terminal) {
+                terminal.options.theme = getTerminalTheme(readonly ? { cursor: '#00000000' } : {});
+                logger.debug('Terminal styles reloaded');
+              }
+            },
+            getTerminal: () => {
+              return terminalRef.current;
+            },
+          };
+        },
+        [readonly],
+      );
 
       return <div className={className} ref={terminalElementRef} />;
     },
   ),
 );
+
+Terminal.displayName = 'Terminal';

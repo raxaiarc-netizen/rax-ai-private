@@ -12,6 +12,7 @@ interface User {
   credits_daily: number;
   credits_purchased: number;
   credits_total: number;
+  period_start_total?: number;
   subscription_tier?: string;
 }
 
@@ -182,7 +183,7 @@ export function SettingsDialog({ open, onClose, user }: SettingsDialogProps) {
                 className={classNames(
                   'w-8 h-8 rounded-lg flex items-center justify-center',
                   'text-gray-400 hover:text-white',
-                  'hover:bg-gray-800 transition-all duration-200',
+                  'bg-transparent transition-all duration-200',
                   'active:scale-95',
                 )}
               >

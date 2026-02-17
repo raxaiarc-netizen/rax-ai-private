@@ -31,8 +31,9 @@ const IGNORE_PATTERNS = [
   '**/npm-debug.log*',
   '**/yarn-debug.log*',
   '**/yarn-error.log*',
+  '**/pnpm-debug.log*',
 
-  // Include this so npm install runs much faster '**/*lock.json',
+  // Include this so pnpm install runs much faster '**/*lock.json',
   '**/*lock.yaml',
 ];
 

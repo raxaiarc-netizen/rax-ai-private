@@ -47,24 +47,8 @@ export default function SettingsTab() {
 
   useEffect(() => {
     setCurrentTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    
-    // Fetch configured providers from server
-    const fetchProviders = async () => {
-      setLoadingProviders(true);
-      try {
-        const response = await fetch('/api/configured-providers');
-        if (response.ok) {
-          const data = await response.json();
-          setConfiguredProviders(data.providers || []);
-        }
-      } catch (error) {
-        console.error('Error fetching configured providers:', error);
-      } finally {
-        setLoadingProviders(false);
-      }
-    };
-
-    fetchProviders();
+    // No longer fetching configured providers - simplified to Anthropic only
+    setLoadingProviders(false);
   }, []);
 
   // Save settings automatically when they change
@@ -282,7 +266,7 @@ export default function SettingsTab() {
         )}
       </motion.div>
 
-      {/* Simplified Keyboard Shortcuts */}
+      {/* Keyboard Shortcuts */}
       <motion.div
         className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm dark:shadow-none p-4"
         initial={{ opacity: 0, y: 20 }}
@@ -297,21 +281,15 @@ export default function SettingsTab() {
         <div className="space-y-2">
           <div className="flex items-center justify-between p-2 rounded-lg bg-[#FAFAFA] dark:bg-[#1A1A1A]">
             <div className="flex flex-col">
-              <span className="text-sm text-rax-elements-textPrimary">Toggle Theme</span>
-              <span className="text-xs text-rax-elements-textSecondary">Switch between light and dark mode</span>
+              <span className="text-sm text-rax-elements-textPrimary">Toggle Terminal</span>
+              <span className="text-xs text-rax-elements-textSecondary">Show or hide the terminal</span>
             </div>
             <div className="flex items-center gap-1">
               <kbd className="px-2 py-1 text-xs font-semibold text-rax-elements-textSecondary bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#1A1A1A] rounded shadow-sm">
                 {getModifierSymbol('meta')}
               </kbd>
               <kbd className="px-2 py-1 text-xs font-semibold text-rax-elements-textSecondary bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#1A1A1A] rounded shadow-sm">
-                {getModifierSymbol('alt')}
-              </kbd>
-              <kbd className="px-2 py-1 text-xs font-semibold text-rax-elements-textSecondary bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#1A1A1A] rounded shadow-sm">
-                {getModifierSymbol('shift')}
-              </kbd>
-              <kbd className="px-2 py-1 text-xs font-semibold text-rax-elements-textSecondary bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#1A1A1A] rounded shadow-sm">
-                D
+                `
               </kbd>
             </div>
           </div>

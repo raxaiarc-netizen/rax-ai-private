@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { motion } from 'framer-motion';
 import { classNames } from '~/utils/classNames';
 import { dialogBackdropVariants, dialogVariants } from '../ui/Dialog';
 import { IconButton } from '../ui/IconButton';
+import { isElectronApp, startElectronAuthFlow } from '~/lib/utils/electron';
 
 interface AuthDialogProps {
   isOpen: boolean;
@@ -19,14 +20,73 @@ export function AuthDialog({ isOpen, onClose, onSuccess, defaultTab = 'login' }:
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [electronAuthStatus, setElectronAuthStatus] = useState<string | null>(null);
+  const authCleanupRef = useRef<(() => void) | null>(null);
+
+  // Cleanup auth flow on unmount or dialog close
+  useEffect(() => {
+    if (!isOpen && authCleanupRef.current) {
+      authCleanupRef.current();
+      authCleanupRef.current = null;
+      setElectronAuthStatus(null);
+    }
+    return () => {
+      if (authCleanupRef.current) {
+        authCleanupRef.current();
+        authCleanupRef.current = null;
+      }
+    };
+  }, [isOpen]);
+
+  const handleElectronOAuth = (provider: 'google' | 'github') => {
+    setElectronAuthStatus('Opening browser...');
+    const { cleanup } = startElectronAuthFlow({
+      provider,
+      onStatusChange: (status, message) => {
+        switch (status) {
+          case 'opening':
+            setElectronAuthStatus('Opening browser...');
+            break;
+          case 'polling':
+            setElectronAuthStatus('Waiting for sign-in...');
+            break;
+          case 'success':
+            setElectronAuthStatus(null);
+            onSuccess?.();
+            onClose();
+            // Reload to update all auth-dependent UI
+            window.location.reload();
+            break;
+          case 'timeout':
+            setElectronAuthStatus(null);
+            setError('Sign-in timed out. Please try again.');
+            break;
+          case 'error':
+            setElectronAuthStatus(null);
+            setError(message || 'Sign-in failed. Please try again.');
+            break;
+        }
+      },
+    });
+    authCleanupRef.current = cleanup;
+  };
 
   const handleGoogleAuth = () => {
+    if (isElectronApp()) {
+      handleElectronOAuth('google');
+      return;
+    }
     window.location.href = '/api/auth/oauth/google';
   };
 
   const handleGithubAuth = () => {
+    if (isElectronApp()) {
+      handleElectronOAuth('github');
+      return;
+    }
     window.location.href = '/api/auth/oauth/github';
   };
+
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,20 +100,21 @@ export function AuthDialog({ isOpen, onClose, onSuccess, defaultTab = 'login' }:
         body: JSON.stringify({ email, password }),
       });
 
-      const data = (await response.json()) as { success?: boolean; accessToken?: string; error?: string };
+      const data = (await response.json()) as { success?: boolean; session?: any; error?: string };
 
-      if (response.ok && data.success) {
-        localStorage.setItem('accessToken', data.accessToken!);
-        
+      if (response.ok && data.success && data.session) {
+        // Session is automatically stored by Supabase via response headers
+        // No need to manually store anything in localStorage
+
         // Reset form
         setEmail('');
         setPassword('');
-        
+
         // Call success callback
         if (onSuccess) {
           onSuccess();
         }
-        
+
         onClose();
       } else {
         setError(data.error || 'Login failed');
@@ -77,21 +138,22 @@ export function AuthDialog({ isOpen, onClose, onSuccess, defaultTab = 'login' }:
         body: JSON.stringify({ name, email, password }),
       });
 
-      const data = (await response.json()) as { success?: boolean; accessToken?: string; error?: string };
+      const data = (await response.json()) as { success?: boolean; session?: any; error?: string };
 
-      if (response.ok && data.success) {
-        localStorage.setItem('accessToken', data.accessToken!);
-        
+      if (response.ok && data.success && data.session) {
+        // Session is automatically stored by Supabase via response headers
+        // No need to manually store anything in localStorage
+
         // Reset form
         setName('');
         setEmail('');
         setPassword('');
-        
+
         // Call success callback
         if (onSuccess) {
           onSuccess();
         }
-        
+
         onClose();
       } else {
         setError(data.error || 'Registration failed');
@@ -148,7 +210,7 @@ export function AuthDialog({ isOpen, onClose, onSuccess, defaultTab = 'login' }:
                   className="w-full inline-flex items-center justify-center whitespace-nowrap rounded-lg transition-all h-10 px-6 gap-2 text-sm font-medium border border-white/16 text-white/95 hover:border-white/12 active:border-white/12 bg-transparent"
                 >
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
                   </svg>
                   <span className="text-sm font-medium text-white/95">
                     {activeTab === 'login' ? 'Sign in with GitHub' : 'Sign up with GitHub'}
@@ -192,7 +254,7 @@ export function AuthDialog({ isOpen, onClose, onSuccess, defaultTab = 'login' }:
               <button
                 type="button"
                 onClick={() => {
-                  window.location.href = '/signup';
+                  navigateForAuth('/signup');
                 }}
                 className="w-full mb-4 inline-flex items-center justify-center whitespace-nowrap rounded-lg transition-all h-10 px-6 gap-2 text-sm font-medium bg-white text-black hover:bg-white/80 active:bg-white/80"
               >

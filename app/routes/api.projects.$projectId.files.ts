@@ -1,105 +1,96 @@
 /**
- * API endpoint to manage project files
+ * API endpoint to manage project files with AWS S3
+ * Migrated from R2 to S3
  */
 import { type ActionFunctionArgs, type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { ProjectService } from '~/lib/db/ProjectService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
+import { S3StorageClient, getMimeType, calculateFileHash } from '~/lib/storage/s3-client';
 
+/**
+ * GET - Load project files from S3
+ */
 export async function loader({ request, context, params }: LoaderFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
     const { projectId } = params;
-
     if (!projectId) {
       return json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
+    // Verify project ownership
+    const projectService = new ProjectService(supabase);
+    const project = await projectService.getProjectById(projectId, user.id);
+
+    if (!project) {
+      return json(
+        { error: 'Project not found or access denied' },
+        { status: 404, headers: Object.fromEntries(headers) },
+      );
+    }
+
+    // Get project files from database
     const files = await projectService.getProjectFiles(projectId, user.id);
 
-    return json({ files });
+    return json(
+      {
+        files,
+      },
+      { headers: Object.fromEntries(headers) },
+    );
   } catch (error: any) {
-    console.error('Get project files error:', error);
-    return json({ error: error.message || 'Failed to get project files' }, { status: 500 });
+    console.error('Load project files error:', error);
+    return json({ error: error.message || 'Failed to load project files' }, { status: 500 });
   }
 }
 
+/**
+ * POST/DELETE - Save or delete project files
+ */
 export async function action({ request, context, params }: ActionFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
-    const r2 = env.PROJECT_FILES as R2Bucket;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      console.error('❌ DB binding not available');
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    if (!r2) {
-      console.error('❌ PROJECT_FILES R2 binding not available');
-      console.error('Available env bindings:', Object.keys(env || {}));
-      console.error('💡 Tip: Use "npm run build && npm run start" instead of "npm run dev" to get R2 bindings');
-      return json({ 
-        error: 'Storage not configured',
-        details: 'PROJECT_FILES R2 bucket binding is not available in development mode. Use "npm run build && npm run start" to run with real Cloudflare bindings.',
-        availableBindings: Object.keys(env || {})
-      }, { status: 500 });
-    }
-
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
     const { projectId } = params;
-
     if (!projectId) {
       return json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    const projectService = new ProjectService(db);
+    // Verify project ownership
+    const projectService = new ProjectService(supabase);
+    const project = await projectService.getProjectById(projectId, user.id);
 
-    // Ensure project exists (auto-create if needed)
-    let project = await projectService.getProjectById(projectId, user.id);
     if (!project) {
-      try {
-        // Auto-create project from chat
-        project = await projectService.createProject({
-          id: projectId,
-          userId: user.id,
-          name: 'Untitled Project',
-          description: 'Auto-created project',
-        });
-        console.log('Auto-created project:', projectId);
-      } catch (createError: any) {
-        // If creation failed, try fetching again (might have been created by another request)
-        console.warn('Project creation failed, checking if it exists:', createError.message);
-        project = await projectService.getProjectById(projectId, user.id);
-        if (!project) {
-          // Still doesn't exist, this is a real error
-          return json({ error: `Failed to create project: ${createError.message}` }, { status: 500 });
-        }
-      }
+      return json(
+        { error: 'Project not found or access denied' },
+        { status: 404, headers: Object.fromEntries(headers) },
+      );
     }
 
-    // Handle POST (save/update file)
+    // Initialize S3 client
+    const s3Client = new S3StorageClient({
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      region: env.AWS_REGION,
+      bucket: env.S3_PROJECT_FILES_BUCKET,
+    });
+
+    // Handle POST (save file)
     if (request.method === 'POST') {
-      const { filePath, content, mimeType, isBinary } = await request.json<{
+      const {
+        filePath,
+        content,
+        mimeType,
+        isBinary,
+      } = await request.json<{
         filePath: string;
         content: string;
         mimeType?: string;
@@ -110,26 +101,30 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
         return json({ error: 'File path and content are required' }, { status: 400 });
       }
 
-      // Generate R2 key
-      const r2Key = `projects/${user.id}/${projectId}/${filePath}`;
+      // Validate file path (prevent path traversal)
+      if (filePath.includes('..')) {
+        return json({ error: 'Invalid file path' }, { status: 400 });
+      }
+
+      // Generate S3 key
+      const s3Key = S3StorageClient.generateProjectFileKey(user.id, projectId, filePath);
 
       // Calculate file size and hash
       const contentBuffer = isBinary ? Buffer.from(content, 'base64') : Buffer.from(content, 'utf-8');
       const sizeBytes = contentBuffer.length;
+      const fileHash = await calculateFileHash(contentBuffer);
 
-      // Calculate SHA-256 hash - convert Buffer to Uint8Array for crypto.subtle
-      const uint8Content = new Uint8Array(contentBuffer);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', uint8Content);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const fileHash = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+      // Determine MIME type
+      const determinedMimeType = mimeType || getMimeType(filePath);
 
-      // Upload to R2
-      await r2.put(r2Key, contentBuffer, {
-        customMetadata: {
+      // Upload to S3
+      await s3Client.put(s3Key, contentBuffer, {
+        contentType: determinedMimeType,
+        metadata: {
           projectId,
           userId: user.id,
           filePath,
-          mimeType: mimeType || 'application/octet-stream',
+          uploadedAt: new Date().toISOString(),
         },
       });
 
@@ -138,14 +133,22 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
         projectId,
         userId: user.id,
         filePath,
-        r2Key,
+        storageKey: s3Key,
         sizeBytes,
-        mimeType,
+        mimeType: determinedMimeType,
         fileHash,
-        isBinary,
+        isBinary: isBinary || false,
       });
 
-      return json({ success: true, file });
+      console.log(`✅ Saved file to S3: ${filePath} (${sizeBytes} bytes)`);
+
+      return json(
+        {
+          success: true,
+          file,
+        },
+        { headers: Object.fromEntries(headers) },
+      );
     }
 
     // Handle DELETE (delete file)
@@ -156,31 +159,36 @@ export async function action({ request, context, params }: ActionFunctionArgs) {
         return json({ error: 'File path is required' }, { status: 400 });
       }
 
-      const file = await projectService.deleteProjectFile(projectId, filePath, user.id);
+      // Get file from database
+      const files = await projectService.getProjectFiles(projectId, user.id);
+      const file = files.find((f) => f.file_path === filePath);
 
       if (!file) {
-        return json({ error: 'File not found' }, { status: 404 });
+        return json(
+          { error: 'File not found' },
+          { status: 404, headers: Object.fromEntries(headers) },
+        );
       }
 
-      // Delete from R2
-      await r2.delete(file.r2_key);
+      // Delete from S3
+      await s3Client.delete(file.storage_key);
 
-      return json({ success: true, message: 'File deleted' });
+      // Delete from database
+      await projectService.deleteProjectFile(file.id, user.id);
+
+      console.log(`✅ Deleted file from S3: ${filePath}`);
+
+      return json(
+        {
+          success: true,
+        },
+        { headers: Object.fromEntries(headers) },
+      );
     }
 
     return json({ error: 'Method not allowed' }, { status: 405 });
   } catch (error: any) {
-    console.error('❌ Project file action error:', error);
-    console.error('Error details:', {
-      message: error.message,
-      stack: error.stack,
-      name: error.name
-    });
-    return json({ 
-      error: error.message || 'Failed to perform action',
-      errorType: error.name,
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
-    }, { status: 500 });
+    console.error('Project files action error:', error);
+    return json({ error: error.message || 'Failed to perform action' }, { status: 500 });
   }
 }
-

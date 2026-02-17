@@ -460,7 +460,7 @@ npm run dev
           expect.objectContaining({
             action: expect.objectContaining({
               type: 'shell',
-              content: 'npm install express cors\nnpm run dev',
+              content: 'npm install express cors\npm run dev',
             }),
           }),
         );

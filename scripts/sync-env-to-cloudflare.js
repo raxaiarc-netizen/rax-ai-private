@@ -17,7 +17,10 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ENV_FILE = path.join(__dirname, '..', '.env.local');
+// Try .dev.vars first (Cloudflare), fallback to .env.local
+const ENV_FILE = fs.existsSync(path.join(__dirname, '..', '.dev.vars'))
+  ? path.join(__dirname, '..', '.dev.vars')
+  : path.join(__dirname, '..', '.env.local');
 const SENSITIVE_KEYS = ['API_KEY', 'SECRET', 'TOKEN', 'PASSWORD', 'PRIVATE'];
 
 function parseEnvFile(filePath) {
@@ -75,6 +78,8 @@ function generateCloudflareConfig(vars) {
   
   const categories = {
     deployment: [],
+    storage: [],
+    database: [],
     ai: [],
     services: [],
     other: []
@@ -84,6 +89,10 @@ function generateCloudflareConfig(vars) {
   Object.entries(vars).forEach(([key, value]) => {
     if (key.includes('DEPLOYMENT')) {
       categories.deployment.push([key, value]);
+    } else if (key.startsWith('AWS_') || key.startsWith('S3_')) {
+      categories.storage.push([key, value]);
+    } else if (key.startsWith('SUPABASE_')) {
+      categories.database.push([key, value]);
     } else if (key.includes('API_KEY') || key.includes('ANTHROPIC') || 
                key.includes('OPENAI') || key.includes('GROQ') || 
                key.includes('MISTRAL') || key.includes('COHERE') ||
@@ -102,6 +111,24 @@ function generateCloudflareConfig(vars) {
     categories.deployment.forEach(([key, value]) => {
       console.log(`   Variable Name: ${key}`);
       console.log(`   Value:         ${value || '(empty)'}`);
+      console.log('');
+    });
+  }
+  
+  if (categories.storage.length > 0) {
+    console.log('💾 AWS S3 STORAGE (REQUIRED for file storage):\n');
+    categories.storage.forEach(([key, value]) => {
+      console.log(`   Variable Name: ${key}`);
+      console.log(`   Value:         ${maskValue(key, value) || '(empty)'}`);
+      console.log('');
+    });
+  }
+  
+  if (categories.database.length > 0) {
+    console.log('🗄️  SUPABASE DATABASE (REQUIRED for data persistence):\n');
+    categories.database.forEach(([key, value]) => {
+      console.log(`   Variable Name: ${key}`);
+      console.log(`   Value:         ${maskValue(key, value) || '(empty)'}`);
       console.log('');
     });
   }
@@ -175,18 +202,19 @@ function generateCloudflareConfig(vars) {
 }
 
 function main() {
-  console.log('\n🔍 Reading .env.local file...\n');
+  const fileName = path.basename(ENV_FILE);
+  console.log(`\n🔍 Reading ${fileName} file...\n`);
   
   if (!fs.existsSync(ENV_FILE)) {
-    console.error('❌ Error: .env.local file not found!');
-    console.error('   Please create .env.local in the project root first.\n');
+    console.error(`❌ Error: ${fileName} file not found!`);
+    console.error(`   Please create ${fileName} in the project root first.\n`);
     process.exit(1);
   }
   
   const vars = parseEnvFile(ENV_FILE);
   
   if (!vars || Object.keys(vars).length === 0) {
-    console.error('❌ Error: No environment variables found in .env.local');
+    console.error(`❌ Error: No environment variables found in ${path.basename(ENV_FILE)}`);
     console.error('   Please add your environment variables first.\n');
     process.exit(1);
   }

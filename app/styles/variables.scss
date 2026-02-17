@@ -1,175 +1,78 @@
-/* Color Tokens Light Theme */
-:root,
-:root[data-theme='light'] {
-  --rax-elements-borderColor: theme('colors.alpha.gray.10');
-  --rax-elements-borderColorActive: theme('colors.accent.600');
-
-  --rax-elements-bg-depth-1: theme('colors.white');
-  --rax-elements-bg-depth-2: theme('colors.gray.50');
-  --rax-elements-bg-depth-3: theme('colors.gray.200');
-  --rax-elements-bg-depth-4: theme('colors.alpha.gray.5');
-
-  --rax-elements-textPrimary: theme('colors.gray.950');
-  --rax-elements-textSecondary: theme('colors.gray.600');
-  --rax-elements-textTertiary: theme('colors.gray.500');
-
-  --rax-elements-code-background: theme('colors.gray.100');
-  --rax-elements-code-text: theme('colors.gray.950');
-
-  --rax-elements-button-primary-background: theme('colors.alpha.accent.10');
-  --rax-elements-button-primary-backgroundHover: theme('colors.alpha.accent.20');
-  --rax-elements-button-primary-text: theme('colors.accent.500');
-
-  --rax-elements-button-secondary-background: theme('colors.alpha.gray.5');
-  --rax-elements-button-secondary-backgroundHover: theme('colors.alpha.gray.10');
-  --rax-elements-button-secondary-text: theme('colors.gray.950');
-
-  --rax-elements-button-danger-background: theme('colors.alpha.red.10');
-  --rax-elements-button-danger-backgroundHover: theme('colors.alpha.red.20');
-  --rax-elements-button-danger-text: theme('colors.red.500');
-
-  --rax-elements-item-contentDefault: theme('colors.alpha.gray.50');
-  --rax-elements-item-contentActive: theme('colors.gray.950');
-  --rax-elements-item-contentAccent: theme('colors.accent.700');
-  --rax-elements-item-contentDanger: theme('colors.red.500');
-  --rax-elements-item-backgroundDefault: rgba(0, 0, 0, 0);
-  --rax-elements-item-backgroundActive: theme('colors.alpha.gray.5');
-  --rax-elements-item-backgroundAccent: theme('colors.alpha.accent.10');
-  --rax-elements-item-backgroundDanger: theme('colors.alpha.red.10');
-
-  --rax-elements-loader-background: theme('colors.alpha.gray.10');
-  --rax-elements-loader-progress: theme('colors.accent.500');
-
-  --rax-elements-artifacts-background: theme('colors.white');
-  --rax-elements-artifacts-backgroundHover: theme('colors.alpha.gray.2');
-  --rax-elements-artifacts-borderColor: var(--rax-elements-borderColor);
-  --rax-elements-artifacts-inlineCode-background: theme('colors.gray.100');
-  --rax-elements-artifacts-inlineCode-text: var(--rax-elements-textPrimary);
-
-  --rax-elements-actions-background: theme('colors.white');
-  --rax-elements-actions-code-background: theme('colors.gray.800');
-
-  --rax-elements-messages-background: theme('colors.gray.100');
-  --rax-elements-messages-linkColor: theme('colors.accent.500');
-  --rax-elements-messages-code-background: theme('colors.gray.800');
-  --rax-elements-messages-inlineCode-background: theme('colors.gray.200');
-  --rax-elements-messages-inlineCode-text: theme('colors.gray.800');
-
-  --rax-elements-icon-success: theme('colors.green.500');
-  --rax-elements-icon-error: theme('colors.red.500');
-  --rax-elements-icon-primary: theme('colors.gray.950');
-  --rax-elements-icon-secondary: theme('colors.gray.600');
-  --rax-elements-icon-tertiary: theme('colors.gray.500');
-
-  --rax-elements-dividerColor: theme('colors.gray.100');
-
-  --rax-elements-prompt-background: theme('colors.alpha.white.80');
-
-  --rax-elements-preview-addressBar-background: theme('colors.gray.100');
-  --rax-elements-preview-addressBar-backgroundHover: theme('colors.alpha.gray.5');
-  --rax-elements-preview-addressBar-backgroundActive: theme('colors.white');
-  --rax-elements-preview-addressBar-text: var(--rax-elements-textSecondary);
-  --rax-elements-preview-addressBar-textActive: var(--rax-elements-textPrimary);
-
-  --rax-elements-terminals-background: theme('colors.white');
-  --rax-elements-terminals-buttonBackground: var(--rax-elements-bg-depth-4);
-
-  --rax-elements-cta-background: theme('colors.gray.100');
-  --rax-elements-cta-text: theme('colors.gray.950');
-
-  /* Terminal Colors */
-  --rax-terminal-background: var(--rax-elements-terminals-background);
-  --rax-terminal-foreground: #333333;
-  --rax-terminal-selection-background: #00000040;
-  --rax-terminal-black: #000000;
-  --rax-terminal-red: #cd3131;
-  --rax-terminal-green: #00bc00;
-  --rax-terminal-yellow: #949800;
-  --rax-terminal-blue: #0451a5;
-  --rax-terminal-magenta: #bc05bc;
-  --rax-terminal-cyan: #0598bc;
-  --rax-terminal-white: #555555;
-  --rax-terminal-brightBlack: #686868;
-  --rax-terminal-brightRed: #cd3131;
-  --rax-terminal-brightGreen: #00bc00;
-  --rax-terminal-brightYellow: #949800;
-  --rax-terminal-brightBlue: #0451a5;
-  --rax-terminal-brightMagenta: #bc05bc;
-  --rax-terminal-brightCyan: #0598bc;
-  --rax-terminal-brightWhite: #a5a5a5;
-  --modern-scrollbar-thumb-background: rgba(100, 100, 100, 0.4); // Slightly more visible
-  --modern-scrollbar-thumb-backgroundHover: rgba(80, 80, 80, 0.9); // Darker hover for better visibility
-}
-
-/* Color Tokens Dark Theme */
+/* Color Tokens - Dark Theme Only */
 :root,
 :root[data-theme='dark'] {
-  --rax-elements-borderColor: theme('colors.alpha.white.10');
-  --rax-elements-borderColorActive: theme('colors.accent.500');
+  --rax-elements-borderColor: rgba(255, 255, 255, 0.1);
+  --rax-elements-borderColorActive: #3D83FF;
 
-  --rax-elements-bg-depth-1: theme('colors.gray.950');
-  --rax-elements-bg-depth-2: theme('colors.gray.900');
-  --rax-elements-bg-depth-3: theme('colors.gray.800');
-  --rax-elements-bg-depth-4: theme('colors.alpha.white.5');
+  --rax-elements-bg-depth-1: #191a1a;
+  --rax-elements-bg-depth-2: #191a1a;
+  --rax-elements-bg-depth-3: #262626;
+  --rax-elements-bg-depth-4: rgba(255, 255, 255, 0.05);
 
-  --rax-elements-textPrimary: theme('colors.white');
-  --rax-elements-textSecondary: theme('colors.gray.400');
-  --rax-elements-textTertiary: theme('colors.gray.500');
+  /* Aliases for backward compatibility - many components use these names */
+  --rax-elements-background-depth-1: var(--rax-elements-bg-depth-1);
+  --rax-elements-background-depth-2: var(--rax-elements-bg-depth-2);
+  --rax-elements-background-depth-3: var(--rax-elements-bg-depth-3);
+  --rax-elements-background-depth-4: var(--rax-elements-bg-depth-4);
 
-  --rax-elements-code-background: theme('colors.gray.800');
-  --rax-elements-code-text: theme('colors.white');
+  --rax-elements-textPrimary: #FFFFFF;
+  --rax-elements-textSecondary: #A3A3A3;
+  --rax-elements-textTertiary: #737373;
 
-  --rax-elements-button-primary-background: theme('colors.alpha.accent.10');
-  --rax-elements-button-primary-backgroundHover: theme('colors.alpha.accent.20');
-  --rax-elements-button-primary-text: theme('colors.accent.500');
+  --rax-elements-code-background: #262626;
+  --rax-elements-code-text: #FFFFFF;
 
-  --rax-elements-button-secondary-background: theme('colors.alpha.white.5');
-  --rax-elements-button-secondary-backgroundHover: theme('colors.alpha.white.10');
-  --rax-elements-button-secondary-text: theme('colors.white');
+  --rax-elements-button-primary-background: rgba(61, 131, 255, 0.1);
+  --rax-elements-button-primary-backgroundHover: rgba(61, 131, 255, 0.2);
+  --rax-elements-button-primary-text: #3D83FF;
 
-  --rax-elements-button-danger-background: theme('colors.alpha.red.10');
-  --rax-elements-button-danger-backgroundHover: theme('colors.alpha.red.20');
-  --rax-elements-button-danger-text: theme('colors.red.500');
+  --rax-elements-button-secondary-background: rgba(255, 255, 255, 0.05);
+  --rax-elements-button-secondary-backgroundHover: rgba(255, 255, 255, 0.1);
+  --rax-elements-button-secondary-text: #FFFFFF;
 
-  --rax-elements-item-contentDefault: theme('colors.alpha.white.50');
-  --rax-elements-item-contentActive: theme('colors.white');
-  --rax-elements-item-contentAccent: theme('colors.accent.500');
-  --rax-elements-item-contentDanger: theme('colors.red.500');
+  --rax-elements-button-danger-background: rgba(239, 68, 68, 0.1);
+  --rax-elements-button-danger-backgroundHover: rgba(239, 68, 68, 0.2);
+  --rax-elements-button-danger-text: #EF4444;
+
+  --rax-elements-item-contentDefault: rgba(255, 255, 255, 0.5);
+  --rax-elements-item-contentActive: #FFFFFF;
+  --rax-elements-item-contentAccent: #3D83FF;
+  --rax-elements-item-contentDanger: #EF4444;
   --rax-elements-item-backgroundDefault: rgba(255, 255, 255, 0);
-  --rax-elements-item-backgroundActive: theme('colors.alpha.white.10');
-  --rax-elements-item-backgroundAccent: theme('colors.alpha.accent.10');
-  --rax-elements-item-backgroundDanger: theme('colors.alpha.red.10');
+  --rax-elements-item-backgroundActive: rgba(255, 255, 255, 0.1);
+  --rax-elements-item-backgroundAccent: rgba(61, 131, 255, 0.1);
+  --rax-elements-item-backgroundDanger: rgba(239, 68, 68, 0.1);
 
-  --rax-elements-loader-background: theme('colors.alpha.gray.10');
-  --rax-elements-loader-progress: theme('colors.accent.500');
+  --rax-elements-loader-background: rgba(31, 33, 33, 0.1);
+  --rax-elements-loader-progress: #3D83FF;
 
-  --rax-elements-artifacts-background: theme('colors.gray.900');
-  --rax-elements-artifacts-backgroundHover: theme('colors.alpha.white.5');
+  --rax-elements-artifacts-background: #1f2121;
+  --rax-elements-artifacts-backgroundHover: rgba(255, 255, 255, 0.05);
   --rax-elements-artifacts-borderColor: var(--rax-elements-borderColor);
-  --rax-elements-artifacts-inlineCode-background: theme('colors.gray.800');
-  --rax-elements-artifacts-inlineCode-text: theme('colors.white');
+  --rax-elements-artifacts-inlineCode-background: #262626;
+  --rax-elements-artifacts-inlineCode-text: #FFFFFF;
 
-  --rax-elements-actions-background: theme('colors.gray.900');
-  --rax-elements-actions-code-background: theme('colors.gray.800');
+  --rax-elements-actions-background: #1f2121;
+  --rax-elements-actions-code-background: #262626;
 
-  --rax-elements-messages-background: theme('colors.gray.800');
-  --rax-elements-messages-linkColor: theme('colors.accent.500');
-  --rax-elements-messages-code-background: theme('colors.gray.900');
-  --rax-elements-messages-inlineCode-background: theme('colors.gray.700');
+  --rax-elements-messages-background: #262626;
+  --rax-elements-messages-linkColor: #3D83FF;
+  --rax-elements-messages-code-background: #1f2121;
+  --rax-elements-messages-inlineCode-background: #404040;
   --rax-elements-messages-inlineCode-text: var(--rax-elements-textPrimary);
 
-  --rax-elements-icon-success: theme('colors.green.400');
-  --rax-elements-icon-error: theme('colors.red.400');
-  --rax-elements-icon-primary: theme('colors.gray.950');
-  --rax-elements-icon-secondary: theme('colors.gray.600');
-  --rax-elements-icon-tertiary: theme('colors.gray.500');
+  --rax-elements-icon-success: #4ADE80;
+  --rax-elements-icon-error: #F87171;
+  --rax-elements-icon-primary: #191a1a;
+  --rax-elements-icon-secondary: #525252;
+  --rax-elements-icon-tertiary: #737373;
 
-  --rax-elements-dividerColor: theme('colors.gray.100');
+  --rax-elements-dividerColor: #F5F5F5;
 
-  --rax-elements-prompt-background: theme('colors.alpha.gray.80');
+  --rax-elements-prompt-background: rgba(31, 33, 33, 0.8);
 
   --rax-elements-preview-addressBar-background: var(--rax-elements-bg-depth-1);
-  --rax-elements-preview-addressBar-backgroundHover: theme('colors.alpha.white.5');
+  --rax-elements-preview-addressBar-backgroundHover: rgba(255, 255, 255, 0.05);
   --rax-elements-preview-addressBar-backgroundActive: var(--rax-elements-bg-depth-1);
   --rax-elements-preview-addressBar-text: var(--rax-elements-textSecondary);
   --rax-elements-preview-addressBar-textActive: var(--rax-elements-textPrimary);
@@ -177,8 +80,8 @@
   --rax-elements-terminals-background: var(--rax-elements-bg-depth-1);
   --rax-elements-terminals-buttonBackground: var(--rax-elements-bg-depth-3);
 
-  --rax-elements-cta-background: theme('colors.alpha.white.10');
-  --rax-elements-cta-text: theme('colors.white');
+  --rax-elements-cta-background: rgba(255, 255, 255, 0.1);
+  --rax-elements-cta-text: #FFFFFF;
 
   /* Terminal Colors */
   --rax-terminal-background: var(--rax-elements-terminals-background);

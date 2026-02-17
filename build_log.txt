@@ -1,0 +1,775 @@
+
+> rax@1.0.0 electron:build:renderer /Users/chiragpanchal/Downloads/Rax.diy-main copy 22
+> remix vite:build --config vite.config.electron.ts
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+[warn] Route discovery/manifest behavior is changing in React Router v7
+┃ You can use the `v3_lazyRouteDiscovery` future flag to opt-in early.
+┃ -> https://remix.run/docs/en/2.13.1/start/future-flags#v3_lazyRouteDiscovery
+┗
+[warn] Data fetching is changing to a single fetch in React Router v7
+┃ You can use the `v3_singleFetch` future flag to opt-in early.
+┃ -> https://remix.run/docs/en/2.13.1/start/future-flags#v3_singleFetch
+┗
+vite v5.4.21 building for production...
+transforming...
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+app/components/profile/EditProfileButton.client.tsx (1:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+app/components/profile/PaginatedComponents.tsx (1:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+✓ 4854 modules transformed.
+Generated an empty chunk: "api.projects._projectId.files.load".
+Generated an empty chunk: "api.cloudflare-deployment._chatId".
+Generated an empty chunk: "api.components.capture-screenshot".
+Generated an empty chunk: "api.profile._username.components".
+Generated an empty chunk: "api.component-categories.create".
+Generated an empty chunk: "api.components.upload-thumbnail".
+Generated an empty chunk: "api.component-categories.list".
+Generated an empty chunk: "api.projects._projectId.files".
+Generated an empty chunk: "api.components.auto-generate".
+Generated an empty chunk: "api.components.my-components".
+Generated an empty chunk: "api.deploy.status._versionId".
+Generated an empty chunk: "api.projects.check-duplicate".
+Generated an empty chunk: "api.checkout.create-session".
+Generated an empty chunk: "api.credits.payment-history".
+Generated an empty chunk: "api.railway-deploy.metadata".
+Generated an empty chunk: "api.chats.snapshot._chatId".
+Generated an empty chunk: "api.railway-deploy.domains".
+Generated an empty chunk: "api.chats.save-compressed".
+Generated an empty chunk: "api.components.delete._id".
+Generated an empty chunk: "api.components.update._id".
+Generated an empty chunk: "api.railway-deploy.domain".
+Generated an empty chunk: "api.railway-deploy.status".
+Generated an empty chunk: "api.auth.forgot-password".
+Generated an empty chunk: "api.auth.oauth._provider".
+Generated an empty chunk: "api.components.get._code".
+Generated an empty chunk: "api.templates.categories".
+Generated an empty chunk: "webcontainer.connect._id".
+Generated an empty chunk: "api.auth.reset-password".
+Generated an empty chunk: "api.profile.check-setup".
+Generated an empty chunk: "api.projects._projectId".
+Generated an empty chunk: "api.railway-deploy.logs".
+Generated an empty chunk: "api.chats.link-project".
+Generated an empty chunk: "api.supabase.variables".
+Generated an empty chunk: "api.system.diagnostics".
+Generated an empty chunk: "api.cloudflare-deploy".
+Generated an empty chunk: "api.components.create".
+Generated an empty chunk: "api.components.unsave".
+Generated an empty chunk: "api.mcp-update-config".
+Generated an empty chunk: "api.chats.delete._id".
+Generated an empty chunk: "api.credits.purchase".
+Generated an empty chunk: "api.deployments.save".
+Generated an empty chunk: "api.models._provider".
+Generated an empty chunk: "api.system.disk-info".
+Generated an empty chunk: "api.components.list".
+Generated an empty chunk: "api.components.save".
+Generated an empty chunk: "api.components.vote".
+Generated an empty chunk: "api.credits.balance".
+Generated an empty chunk: "api.credits.webhook".
+Generated an empty chunk: "api.deployments.get".
+Generated an empty chunk: "api.export-api-keys".
+Generated an empty chunk: "api.github-branches".
+Generated an empty chunk: "api.github-template".
+Generated an empty chunk: "api.gitlab-branches".
+Generated an empty chunk: "api.gitlab-projects".
+Generated an empty chunk: "api.projects.create".
+Generated an empty chunk: "api.system.git-info".
+Generated an empty chunk: "api.cloudflare-env".
+Generated an empty chunk: "api.components.use".
+Generated an empty chunk: "api.local-template".
+Generated an empty chunk: "api.railway-deploy".
+Generated an empty chunk: "api.supabase.query".
+Generated an empty chunk: "api.templates.list".
+Generated an empty chunk: "api.auth.callback".
+Generated an empty chunk: "api.auth.register".
+Generated an empty chunk: "api.chats.get._id".
+Generated an empty chunk: "api.check-env-key".
+Generated an empty chunk: "api.credits.usage".
+Generated an empty chunk: "api.deploy.create".
+Generated an empty chunk: "api.deploy.update".
+Generated an empty chunk: "api.projects.list".
+Generated an empty chunk: "api.supabase-user".
+Generated an empty chunk: "api.deploy.build".
+Generated an empty chunk: "api.github-stats".
+Generated an empty chunk: "api.storage.test".
+Generated an empty chunk: "api.auth.logout".
+Generated an empty chunk: "api.git-proxy._".
+Generated an empty chunk: "api.github-user".
+Generated an empty chunk: "api.auth.login".
+Generated an empty chunk: "api.bug-report".
+Generated an empty chunk: "api.chats.list".
+Generated an empty chunk: "api.chats.save".
+Generated an empty chunk: "api.mcp-check".
+Generated an empty chunk: "api.enhancer".
+Generated an empty chunk: "api.git-info".
+Generated an empty chunk: "api.supabase".
+Generated an empty chunk: "api.auth.me".
+Generated an empty chunk: "api.llmcall".
+Generated an empty chunk: "api.watcher".
+Generated an empty chunk: "api.deploy".
+Generated an empty chunk: "api.health".
+Generated an empty chunk: "api.models".
+Generated an empty chunk: "api.update".
+Generated an empty chunk: "api.chat".
+[unocss] failed to load icon "rax:expo-brand"
+rendering chunks...
+[unocss] failed to load icon "ph:code-slash"
+[unocss] failed to load icon "ph:html-logo"
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/adapters/webcontainer.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/action-runner.ts but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/factory.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/factory.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/DirectorySelector.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/useChatHistory.ts but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/DirectorySelector.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/terminal/TerminalManager.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useGit.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/action-runner.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/files.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/terminal.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/workbench.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/webcontainer/index.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/api/projectApi.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/useChatHistory.ts but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/ImportProjectDialog.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/files.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/workbench.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/terminal/TerminalManager.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/action-runner.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/action-runner.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/runtime/factory.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/files.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/webcontainer/index.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/utils/shell.ts but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/Artifact.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/AssistantMessage.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/Chat.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/FileActivityIndicator.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/chatExportAndImport/ExportChatButton.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/deploy/CloudflareDeploy.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/header/HeaderActionButtons.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/DiffView.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/FileTree.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Preview.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/PreviewSimple.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/PublishButton.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/terminal/TerminalTabs.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useMessageParser.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useParseRouter.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/useChatHistory.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/index.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/Chat.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/RecentTasks.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/deploy/CloudflareDeploy.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/deploy/CloudflareDeploymentDialog.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/git/GitUrlImport.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/workbench/Workbench.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useEditChatDescription.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/hooks/useSettings.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/ChatDescription.client.tsx, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/persistence/chatSyncWorker.ts, /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/lib/stores/workbench.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/utils/selectStarterTemplate.ts is dynamically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/Chat.client.tsx but also statically imported by /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/components/chat/Chat.client.tsx, dynamic import will not move module into another chunk.
+
+computing gzip size...
+build/client/.vite/manifest.json                                      147.17 kB │ gzip:  14.23 kB
+build/client/assets/tailwind-compat-D6hdkwoW.css                        2.38 kB │ gzip:   1.02 kB
+build/client/assets/index-BqXXvBM8.css                                  2.86 kB │ gzip:   0.78 kB
+build/client/assets/Chat-DKfHwrRI.css                                   4.56 kB │ gzip:   1.35 kB
+build/client/assets/ReactToastify-BE4BdE5o.css                         13.97 kB │ gzip:   2.65 kB
+build/client/assets/index-MD5rL2vZ.css                                 96.04 kB │ gzip:  18.16 kB
+build/client/assets/root-C3txWg6J.css                                 298.83 kB │ gzip:  45.22 kB
+build/client/assets/api.projects._projectId.files.load-l0sNRNKZ.js      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.cloudflare-deployment._chatId-l0sNRNKZ.js       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.capture-screenshot-l0sNRNKZ.js       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.profile._username.components-l0sNRNKZ.js        0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.component-categories.create-l0sNRNKZ.js         0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.upload-thumbnail-l0sNRNKZ.js         0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.component-categories.list-l0sNRNKZ.js           0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.projects._projectId.files-l0sNRNKZ.js           0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.auto-generate-l0sNRNKZ.js            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.my-components-l0sNRNKZ.js            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deploy.status._versionId-l0sNRNKZ.js            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.projects.check-duplicate-l0sNRNKZ.js            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.checkout.create-session-l0sNRNKZ.js             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.credits.payment-history-l0sNRNKZ.js             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy.metadata-l0sNRNKZ.js             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.snapshot._chatId-l0sNRNKZ.js              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy.domains-l0sNRNKZ.js              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.save-compressed-l0sNRNKZ.js               0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.delete._id-l0sNRNKZ.js               0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.update._id-l0sNRNKZ.js               0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy.domain-l0sNRNKZ.js               0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy.status-l0sNRNKZ.js               0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.forgot-password-l0sNRNKZ.js                0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.oauth._provider-l0sNRNKZ.js                0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.get._code-l0sNRNKZ.js                0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.templates.categories-l0sNRNKZ.js                0.00 kB │ gzip:   0.02 kB
+build/client/assets/webcontainer.connect._id-l0sNRNKZ.js                0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.reset-password-l0sNRNKZ.js                 0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.profile.check-setup-l0sNRNKZ.js                 0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.projects._projectId-l0sNRNKZ.js                 0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy.logs-l0sNRNKZ.js                 0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.link-project-l0sNRNKZ.js                  0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.supabase.variables-l0sNRNKZ.js                  0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.system.diagnostics-l0sNRNKZ.js                  0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.cloudflare-deploy-l0sNRNKZ.js                   0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.create-l0sNRNKZ.js                   0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.unsave-l0sNRNKZ.js                   0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.mcp-update-config-l0sNRNKZ.js                   0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.delete._id-l0sNRNKZ.js                    0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.credits.purchase-l0sNRNKZ.js                    0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deployments.save-l0sNRNKZ.js                    0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.models._provider-l0sNRNKZ.js                    0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.system.disk-info-l0sNRNKZ.js                    0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.list-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.save-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.vote-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.credits.balance-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.credits.webhook-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deployments.get-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.export-api-keys-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.github-branches-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.github-template-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.gitlab-branches-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.gitlab-projects-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.projects.create-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.system.git-info-l0sNRNKZ.js                     0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.cloudflare-env-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.components.use-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.local-template-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.railway-deploy-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.supabase.query-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.templates.list-l0sNRNKZ.js                      0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.callback-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.register-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.get._id-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.check-env-key-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.credits.usage-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deploy.create-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deploy.update-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.projects.list-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.supabase-user-l0sNRNKZ.js                       0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deploy.build-l0sNRNKZ.js                        0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.github-stats-l0sNRNKZ.js                        0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.storage.test-l0sNRNKZ.js                        0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.logout-l0sNRNKZ.js                         0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.git-proxy._-l0sNRNKZ.js                         0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.github-user-l0sNRNKZ.js                         0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.login-l0sNRNKZ.js                          0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.bug-report-l0sNRNKZ.js                          0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.list-l0sNRNKZ.js                          0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chats.save-l0sNRNKZ.js                          0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.mcp-check-l0sNRNKZ.js                           0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.enhancer-l0sNRNKZ.js                            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.git-info-l0sNRNKZ.js                            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.supabase-l0sNRNKZ.js                            0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.auth.me-l0sNRNKZ.js                             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.llmcall-l0sNRNKZ.js                             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.watcher-l0sNRNKZ.js                             0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.deploy-l0sNRNKZ.js                              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.health-l0sNRNKZ.js                              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.models-l0sNRNKZ.js                              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.update-l0sNRNKZ.js                              0.00 kB │ gzip:   0.02 kB
+build/client/assets/api.chat-l0sNRNKZ.js                                0.00 kB │ gzip:   0.02 kB
+build/client/assets/index.browser-DTC7ETa3.js                           0.19 kB │ gzip:   0.17 kB
+build/client/assets/templateUtils-DnlLPc7U.js                           0.23 kB │ gzip:   0.19 kB
+build/client/assets/mobile-D36sou4Y.js                                  0.31 kB │ gzip:   0.17 kB
+build/client/assets/classNames-DIqb9g7i.js                              0.33 kB │ gzip:   0.21 kB
+build/client/assets/theme-VQ8LoB2E.js                                   0.46 kB │ gzip:   0.30 kB
+build/client/assets/codeowners-Bp6g37R7.js                              0.55 kB │ gzip:   0.32 kB
+build/client/assets/templateCacheClient-D3wgL5Ei.js                     0.58 kB │ gzip:   0.37 kB
+build/client/assets/shellsession-C_rIy8kc.js                            0.72 kB │ gzip:   0.43 kB
+build/client/assets/tsv-B_m7g4N7.js                                     0.74 kB │ gzip:   0.34 kB
+build/client/assets/index-BLZ4Cf4Z.js                                   0.85 kB │ gzip:   0.33 kB
+build/client/assets/chat._id-mAf_0BbB.js                                0.90 kB │ gzip:   0.46 kB
+build/client/assets/html-derivative-CSfWNPLT.js                         0.97 kB │ gzip:   0.53 kB
+build/client/assets/git-rebase-B-v9cOL2.js                              0.98 kB │ gzip:   0.44 kB
+build/client/assets/qmldir-C8lEn-DE.js                                  1.00 kB │ gzip:   0.45 kB
+build/client/assets/workingDirectory-B2bakXuY.js                        1.02 kB │ gzip:   0.48 kB
+build/client/assets/fortran-fixed-form-TqA4NnZg.js                      1.11 kB │ gzip:   0.55 kB
+build/client/assets/webcontainer.preview._id-Ck82LMmr.js                1.21 kB │ gzip:   0.68 kB
+build/client/assets/csv-B0qRVHPH.js                                     1.22 kB │ gzip:   0.37 kB
+build/client/assets/xsl-Dd0NUgwM.js                                     1.39 kB │ gzip:   0.52 kB
+build/client/assets/sparql-bYkjHRlG.js                                  1.51 kB │ gzip:   0.83 kB
+build/client/assets/ini-BjABl1g7.js                                     1.53 kB │ gzip:   0.50 kB
+build/client/assets/WaveThreadsBackground-DWJKiuDt.js                   1.53 kB │ gzip:   0.85 kB
+build/client/assets/git-commit-i4q6IMui.js                              1.55 kB │ gzip:   0.67 kB
+build/client/assets/dotenv-BjQB5zDj.js                                  1.70 kB │ gzip:   0.64 kB
+build/client/assets/wenyan-7A4Fjokl.js                                  1.71 kB │ gzip:   1.11 kB
+build/client/assets/workbenchReady-DFcVDA-c.js                          1.75 kB │ gzip:   0.74 kB
+build/client/assets/docker-COcR7UxN.js                                  1.77 kB │ gzip:   0.61 kB
+build/client/assets/hxml-TIA70rKU.js                                    1.83 kB │ gzip:   0.90 kB
+build/client/assets/desktop-DEIpsLCJ.js                                 2.03 kB │ gzip:   0.79 kB
+build/client/assets/Button-C8Gf2muu.js                                  2.05 kB │ gzip:   0.94 kB
+build/client/assets/loader-circle-DEk_tlPs.js                           2.26 kB │ gzip:   0.85 kB
+build/client/assets/edge-D5gP-w-T.js                                    2.36 kB │ gzip:   0.70 kB
+build/client/assets/reg-5LuOXUq_.js                                     2.37 kB │ gzip:   0.71 kB
+build/client/assets/berry-3xVqZejG.js                                   2.45 kB │ gzip:   0.80 kB
+build/client/assets/index.module-XRPmJgVx.js                            2.51 kB │ gzip:   1.07 kB
+build/client/assets/erb-BYTLMnw6.js                                     2.61 kB │ gzip:   0.85 kB
+build/client/assets/diff-BgYniUM_.js                                    2.64 kB │ gzip:   0.74 kB
+build/client/assets/gleam-B430Bg39.js                                   2.69 kB │ gzip:   0.86 kB
+build/client/assets/forgot-password-BRi7ljtp.js                         2.77 kB │ gzip:   1.32 kB
+build/client/assets/hy-BMj5Y0dO.js                                      2.82 kB │ gzip:   1.19 kB
+build/client/assets/reset-password-BG8qwss-.js                          2.88 kB │ gzip:   1.21 kB
+build/client/assets/json-BQoSv7ci.js                                    2.92 kB │ gzip:   0.81 kB
+build/client/assets/cairo--RitsXJZ.js                                   2.95 kB │ gzip:   0.81 kB
+build/client/assets/log-Cc5clBb7.js                                     2.97 kB │ gzip:   0.89 kB
+build/client/assets/jssm-P4WzXJd0.js                                    2.97 kB │ gzip:   0.70 kB
+build/client/assets/jsonl-DREVFZK8.js                                   3.10 kB │ gzip:   0.83 kB
+build/client/assets/index-ChtsZi0u.js                                   3.13 kB │ gzip:   1.54 kB
+build/client/assets/index-vOLg6lHy.js                                   3.19 kB │ gzip:   1.87 kB
+build/client/assets/jsonc-TU54ms6u.js                                   3.20 kB │ gzip:   0.83 kB
+build/client/assets/logo-IuBKFhSY.js                                    3.21 kB │ gzip:   1.48 kB
+build/client/assets/genie-ajMbGru0.js                                   3.38 kB │ gzip:   1.22 kB
+build/client/assets/po-BFLt1xDp.js                                      3.38 kB │ gzip:   0.99 kB
+build/client/assets/tasl-CQjiPCtT.js                                    3.39 kB │ gzip:   0.89 kB
+build/client/assets/index-BRkriG3P.js                                   3.40 kB │ gzip:   1.87 kB
+build/client/assets/vala-BFOHcciG.js                                    3.40 kB │ gzip:   1.19 kB
+build/client/assets/mipsasm-BC5c_5Pe.js                                 3.41 kB │ gzip:   1.27 kB
+build/client/assets/rel-DJlmqQ1C.js                                     3.43 kB │ gzip:   1.11 kB
+build/client/assets/json5-w8dY5SsB.js                                   3.54 kB │ gzip:   0.94 kB
+build/client/assets/ssh-config-BknIz3MU.js                              3.61 kB │ gzip:   1.59 kB
+build/client/assets/fluent-Dayu4EKP.js                                  3.62 kB │ gzip:   0.89 kB
+build/client/assets/jsonnet-BfivnA6A.js                                 3.63 kB │ gzip:   1.06 kB
+build/client/assets/narrat-DLbgOhZU.js                                  3.69 kB │ gzip:   1.11 kB
+build/client/assets/turtle-BMR_PYu6.js                                  3.71 kB │ gzip:   0.98 kB
+build/client/assets/splunk-Cf8iN4DR.js                                  3.92 kB │ gzip:   1.65 kB
+build/client/assets/glsl-DBO2IWDn.js                                    3.94 kB │ gzip:   1.43 kB
+build/client/assets/nextflow-B0XVJmRM.js                                3.96 kB │ gzip:   1.10 kB
+build/client/assets/_index-DKKk8KOW.js                                  4.12 kB │ gzip:   1.63 kB
+build/client/assets/entry.client-Da9UkDK8.js                            4.12 kB │ gzip:   1.59 kB
+build/client/assets/sdbl-BLhTXw86.js                                    4.14 kB │ gzip:   2.12 kB
+build/client/assets/index-DD0mlDEs.js                                   4.17 kB │ gzip:   2.09 kB
+build/client/assets/pascal-JqZropPD.js                                  4.18 kB │ gzip:   1.68 kB
+build/client/assets/smalltalk-DkLiglaE.js                               4.20 kB │ gzip:   1.26 kB
+build/client/assets/lean-XBlWyCtg.js                                    4.29 kB │ gzip:   1.33 kB
+build/client/assets/zenscript-HnGAYVZD.js                               4.40 kB │ gzip:   1.42 kB
+build/client/assets/bicep-DHo0CJ0O.js                                   4.45 kB │ gzip:   1.08 kB
+build/client/assets/StarfieldBackground-Ct12QLBU.js                     4.55 kB │ gzip:   1.03 kB
+build/client/assets/http-FRrOvY1W.js                                    4.65 kB │ gzip:   1.14 kB
+build/client/assets/polar-DKykz6zU.js                                   4.68 kB │ gzip:   1.17 kB
+build/client/assets/fennel-bCA53EVm.js                                  4.82 kB │ gzip:   1.55 kB
+build/client/assets/tcl-DQ1-QYvQ.js                                     5.02 kB │ gzip:   1.69 kB
+build/client/assets/my-components-DczSWyiA.js                           5.06 kB │ gzip:   1.61 kB
+build/client/assets/bibtex-xW4inM5L.js                                  5.08 kB │ gzip:   0.81 kB
+build/client/assets/fish-w-ucz2PV.js                                    5.39 kB │ gzip:   1.69 kB
+build/client/assets/xml-e3z08dGr.js                                     5.41 kB │ gzip:   1.23 kB
+build/client/assets/qml-D8XfuvdV.js                                     5.42 kB │ gzip:   1.39 kB
+build/client/assets/zig-BVz_zdnA.js                                     5.46 kB │ gzip:   1.60 kB
+build/client/assets/gdresource-BHYsBjWJ.js                              5.48 kB │ gzip:   1.37 kB
+build/client/assets/awk-eg146-Ew.js                                     5.49 kB │ gzip:   1.39 kB
+build/client/assets/dax-ClGRhx96.js                                     5.53 kB │ gzip:   2.28 kB
+build/client/assets/jinja-DGy0s7-h.js                                   5.72 kB │ gzip:   1.42 kB
+build/client/assets/pricing-CbGXgOeh.js                                 5.74 kB │ gzip:   2.40 kB
+build/client/assets/powerquery-CSHBycmS.js                              5.93 kB │ gzip:   1.52 kB
+build/client/assets/verilog-CJaU5se_.js                                 5.94 kB │ gzip:   1.89 kB
+build/client/assets/coq-Dsg_Bt_b.js                                     5.99 kB │ gzip:   2.02 kB
+build/client/assets/vb-CdO5JTpU.js                                      6.26 kB │ gzip:   2.36 kB
+build/client/assets/red-bN70gL4F.js                                     6.26 kB │ gzip:   1.60 kB
+build/client/assets/shaderlab-B7qAK45m.js                               6.27 kB │ gzip:   2.10 kB
+build/client/assets/min-dark-CafNBF8u.js                                6.29 kB │ gzip:   1.71 kB
+build/client/assets/templates-D7kTFbKq.js                               6.31 kB │ gzip:   2.38 kB
+build/client/assets/component._code-C8PJV6bs.js                         6.37 kB │ gzip:   1.83 kB
+build/client/assets/gdshader-SKMF96pI.js                                6.37 kB │ gzip:   1.75 kB
+build/client/assets/prisma-B48N-Iqd.js                                  6.39 kB │ gzip:   1.40 kB
+build/client/assets/solarized-light-L9t79GZl.js                         6.48 kB │ gzip:   1.73 kB
+build/client/assets/wgsl-CB0Krxn9.js                                    6.49 kB │ gzip:   1.71 kB
+build/client/assets/postcss-B3ZDOciz.js                                 6.52 kB │ gzip:   1.93 kB
+build/client/assets/toml-CB2ApiWb.js                                    6.53 kB │ gzip:   1.31 kB
+build/client/assets/proto-zocC4JxJ.js                                   6.57 kB │ gzip:   1.42 kB
+build/client/assets/talonscript-C1XDQQGZ.js                             6.71 kB │ gzip:   1.47 kB
+build/client/assets/gitlabApiService-D8yhLR-m.js                        6.79 kB │ gzip:   2.51 kB
+build/client/assets/cypher-m2LEI-9-.js                                  6.81 kB │ gzip:   1.84 kB
+build/client/assets/solarized-dark-DXbdFlpD.js                          6.85 kB │ gzip:   1.80 kB
+build/client/assets/soy-C-lX7w71.js                                     6.95 kB │ gzip:   1.68 kB
+build/client/assets/min-light-CTRr51gU.js                               6.97 kB │ gzip:   1.89 kB
+build/client/assets/login-C3MQNghb.js                                   6.97 kB │ gzip:   2.56 kB
+build/client/assets/clojure-DxSadP1t.js                                 7.08 kB │ gzip:   1.49 kB
+build/client/assets/ara-7O62HKoU.js                                     7.25 kB │ gzip:   2.13 kB
+build/client/assets/signup--qBjVuJC.js                                  7.35 kB │ gzip:   2.60 kB
+build/client/assets/hlsl-ifBTmRxC.js                                    7.61 kB │ gzip:   2.24 kB
+build/client/assets/logs-Gr9B3E6P.js                                    7.65 kB │ gzip:   2.85 kB
+build/client/assets/privacy-policy-SJfPMqZU.js                          7.66 kB │ gzip:   2.37 kB
+build/client/assets/riscv-QhoSD0DR.js                                   7.70 kB │ gzip:   2.21 kB
+build/client/assets/qss-DhMKtDLN.js                                     7.82 kB │ gzip:   2.59 kB
+build/client/assets/monokai-D4h5O-jR.js                                 7.88 kB │ gzip:   1.91 kB
+build/client/assets/dart-B9wLZaAG.js                                    7.89 kB │ gzip:   1.93 kB
+build/client/assets/systemd-CUnW07Te.js                                 8.00 kB │ gzip:   2.57 kB
+build/client/assets/regexp-DWJ3fJO_.js                                  8.07 kB │ gzip:   1.46 kB
+build/client/assets/documentation-BIy4JA0Z.js                           8.11 kB │ gzip:   2.70 kB
+build/client/assets/terms-of-service-DtPquNAQ.js                        8.20 kB │ gzip:   2.65 kB
+build/client/assets/haml-B2EZWmdv.js                                    8.49 kB │ gzip:   1.87 kB
+build/client/assets/typst-BVUVsWT6.js                                   8.55 kB │ gzip:   1.70 kB
+build/client/assets/plsql-LKU2TuZ1.js                                   8.57 kB │ gzip:   3.00 kB
+build/client/assets/vue-html-xdeiXROB.js                                8.70 kB │ gzip:   1.77 kB
+build/client/assets/scheme-BJGe-b2p.js                                  8.72 kB │ gzip:   2.60 kB
+build/client/assets/kotlin-B5lbUyaz.js                                  8.82 kB │ gzip:   2.14 kB
+build/client/assets/andromeeda-C3khCPGq.js                              8.86 kB │ gzip:   2.31 kB
+build/client/assets/make-Bvotw-X0.js                                    9.01 kB │ gzip:   1.77 kB
+build/client/assets/dark-plus-C3mMm8J8.js                               9.10 kB │ gzip:   2.10 kB
+build/client/assets/slack-dark-BthQWCQV.js                              9.12 kB │ gzip:   1.97 kB
+build/client/assets/ts-tags-CipyTH0X.js                                 9.18 kB │ gzip:   1.25 kB
+build/client/assets/plastic-3e1v2bzS.js                                 9.30 kB │ gzip:   1.98 kB
+build/client/assets/tex-rYs2v40G.js                                     9.37 kB │ gzip:   2.94 kB
+build/client/assets/sass-BJ4Li9vH.js                                    9.41 kB │ gzip:   2.50 kB
+build/client/assets/slack-ochin-DqwNpetd.js                             9.43 kB │ gzip:   2.10 kB
+build/client/assets/jison-BqZprYcd.js                                   9.72 kB │ gzip:   1.87 kB
+build/client/assets/sas-BmTFh92c.js                                     9.79 kB │ gzip:   4.07 kB
+build/client/assets/light-plus-B7mTdjB0.js                              9.94 kB │ gzip:   2.27 kB
+build/client/assets/templates._slug-7FaavkuD.js                        10.03 kB │ gzip:   3.11 kB
+build/client/assets/gherkin--30QC5Em.js                                10.12 kB │ gzip:   5.14 kB
+build/client/assets/cmake-DbXoA79R.js                                  10.50 kB │ gzip:   3.59 kB
+build/client/assets/dream-maker-C-nORZOA.js                            10.61 kB │ gzip:   2.30 kB
+build/client/assets/raku-B1bQXN8T.js                                   10.61 kB │ gzip:   2.96 kB
+build/client/assets/rst-4NLicBqY.js                                    10.65 kB │ gzip:   2.42 kB
+build/client/assets/beancount-BwXTMy5W.js                              10.76 kB │ gzip:   1.52 kB
+build/client/assets/yaml-CVw76BM1.js                                   10.79 kB │ gzip:   2.30 kB
+build/client/assets/cadence-DNquZEk8.js                                11.03 kB │ gzip:   2.32 kB
+build/client/assets/github-light-DAi9KRSo.js                           11.18 kB │ gzip:   2.51 kB
+build/client/assets/elm-CmHSxxaM.js                                    11.29 kB │ gzip:   2.23 kB
+build/client/assets/github-dark-DHJKELXO.js                            11.41 kB │ gzip:   2.55 kB
+build/client/assets/prolog-BY-TUvya.js                                 11.44 kB │ gzip:   3.84 kB
+build/client/assets/laserwave-DUszq2jm.js                              11.50 kB │ gzip:   2.58 kB
+build/client/assets/puppet-Cza_XSSt.js                                 11.75 kB │ gzip:   2.23 kB
+build/client/assets/hcl-HzYwdGDm.js                                    11.97 kB │ gzip:   2.51 kB
+build/client/assets/handlebars-BQGss363.js                             12.27 kB │ gzip:   2.39 kB
+build/client/assets/hjson-T-Tgc4AT.js                                  12.33 kB │ gzip:   1.68 kB
+build/client/assets/vesper-BEBZ7ncR.js                                 12.66 kB │ gzip:   1.97 kB
+build/client/assets/luau-Du5NY7AG.js                                   12.92 kB │ gzip:   3.11 kB
+build/client/assets/bat-fje9CFhw.js                                    12.99 kB │ gzip:   3.26 kB
+build/client/assets/apache-Dn00JSTd.js                                 13.21 kB │ gzip:   3.79 kB
+build/client/assets/terraform-BbSNqyBO.js                              13.38 kB │ gzip:   3.11 kB
+build/client/assets/vitesse-light-CVO1_9PV.js                          13.62 kB │ gzip:   3.04 kB
+build/client/assets/aurora-x-D-2ljcwZ.js                               13.66 kB │ gzip:   2.28 kB
+build/client/assets/vitesse-black-Bkuqu6BP.js                          13.68 kB │ gzip:   3.06 kB
+build/client/assets/v-CAQ2eGtk.js                                      13.74 kB │ gzip:   2.85 kB
+build/client/assets/vitesse-dark-D0r3Knsf.js                           13.76 kB │ gzip:   3.06 kB
+build/client/assets/synthwave-84-CbfX1IO0.js                           14.04 kB │ gzip:   2.87 kB
+build/client/assets/github-light-default-D7oLnXFd.js                   14.16 kB │ gzip:   3.04 kB
+build/client/assets/github-light-high-contrast-BfjtVDDH.js             14.28 kB │ gzip:   3.02 kB
+build/client/assets/index-C-jpIo8n.js                                  14.33 kB │ gzip:   5.64 kB
+build/client/assets/github-dark-dimmed-DH5Ifo-i.js                     14.43 kB │ gzip:   3.13 kB
+build/client/assets/github-dark-default-Cuk6v7N8.js                    14.44 kB │ gzip:   3.13 kB
+build/client/assets/clarity-BHOwM8T6.js                                14.55 kB │ gzip:   2.48 kB
+build/client/assets/actionscript-3-D_z4Izcz.js                         14.56 kB │ gzip:   2.80 kB
+build/client/assets/index-DVey0eX3.js                                  14.57 kB │ gzip:   5.21 kB
+build/client/assets/github-dark-high-contrast-E3gJ1_iC.js              14.60 kB │ gzip:   3.09 kB
+build/client/assets/pug-CM9l7STV.js                                    14.89 kB │ gzip:   2.91 kB
+build/client/assets/gnuplot-CM8KxXT1.js                                14.91 kB │ gzip:   3.30 kB
+build/client/assets/ayu-dark-Cv9koXgw.js                               14.95 kB │ gzip:   3.08 kB
+build/client/assets/nix-shcSOmrb.js                                    15.55 kB │ gzip:   2.35 kB
+build/client/assets/lua-CvWAzNxB.js                                    15.62 kB │ gzip:   3.16 kB
+build/client/assets/react-toastify.esm-cQtgczz6.js                     15.81 kB │ gzip:   6.55 kB
+build/client/assets/wasm-C6j12Q_x.js                                   15.93 kB │ gzip:   2.90 kB
+build/client/assets/solidity-C1w2a3ep.js                               16.23 kB │ gzip:   3.13 kB
+build/client/assets/svelte-MSaWC3Je.js                                 16.89 kB │ gzip:   2.96 kB
+build/client/assets/purescript-Bg-kzb6g.js                             17.07 kB │ gzip:   2.65 kB
+build/client/assets/kanagawa-wave-DWedfzmr.js                          17.12 kB │ gzip:   2.93 kB
+build/client/assets/kanagawa-lotus-CfQXZHmo.js                         17.13 kB │ gzip:   2.93 kB
+build/client/assets/kanagawa-dragon-CkXjmgJE.js                        17.13 kB │ gzip:   2.95 kB
+build/client/assets/liquid-D3W5UaiH.js                                 17.17 kB │ gzip:   3.08 kB
+build/client/assets/cue-DtFQj3wx.js                                    17.35 kB │ gzip:   2.09 kB
+build/client/assets/rust-Be6lgOlo.js                                   17.60 kB │ gzip:   3.37 kB
+build/client/assets/angular-html-LfdN0zeE.js                           17.66 kB │ gzip:   3.51 kB
+build/client/assets/debugLogger-BlCHGvST.js                            18.09 kB │ gzip:   5.45 kB
+build/client/assets/graphql-cDcHW_If.js                                18.20 kB │ gzip:   2.66 kB
+build/client/assets/elixir-CLiX3zqd.js                                 18.30 kB │ gzip:   3.22 kB
+build/client/assets/index-CIdondtz.js                                  18.50 kB │ gzip:   6.25 kB
+build/client/assets/material-theme-D5KoaKCx.js                         18.62 kB │ gzip:   3.11 kB
+build/client/assets/material-theme-darker-BfHTSMKl.js                  18.63 kB │ gzip:   3.11 kB
+build/client/assets/material-theme-ocean-CyktbL80.js                   18.63 kB │ gzip:   3.14 kB
+build/client/assets/material-theme-lighter-B0m2ddpp.js                 18.63 kB │ gzip:   3.11 kB
+build/client/assets/material-theme-palenight-Csfq5Kiy.js               18.64 kB │ gzip:   3.13 kB
+build/client/assets/gdscript-DfxzS6Rs.js                               18.65 kB │ gzip:   3.72 kB
+build/client/assets/abap-DsBKuouk.js                                   18.82 kB │ gzip:   6.20 kB
+build/client/assets/marko-z0MBrx5-.js                                  19.33 kB │ gzip:   3.20 kB
+build/client/assets/MonacoEditor-BzDmRqTT.js                           19.53 kB │ gzip:   7.08 kB
+build/client/assets/groovy-DkBy-JyN.js                                 19.65 kB │ gzip:   3.78 kB
+build/client/assets/mdc-DB_EDNY_.js                                    19.70 kB │ gzip:   6.61 kB
+build/client/assets/nushell-D4Tzg5kh.js                                19.75 kB │ gzip:   4.94 kB
+build/client/assets/matlab-D9-PGadD.js                                 20.14 kB │ gzip:   3.87 kB
+build/client/assets/profile._username-DpVHLhdn.js                      20.22 kB │ gzip:   6.01 kB
+build/client/assets/move-DB_GagMm.js                                   20.24 kB │ gzip:   4.05 kB
+build/client/assets/glimmer-js-D-cwc0-E.js                             20.56 kB │ gzip:   3.00 kB
+build/client/assets/glimmer-ts-pgjy16dm.js                             20.56 kB │ gzip:   3.00 kB
+build/client/assets/kusto-mebxcVVE.js                                  20.63 kB │ gzip:   4.55 kB
+build/client/assets/snazzy-light-Bw305WKR.js                           20.77 kB │ gzip:   3.83 kB
+build/client/assets/viml-m4uW47V2.js                                   21.02 kB │ gzip:   7.24 kB
+build/client/assets/dracula-BzJJZx-M.js                                21.07 kB │ gzip:   4.00 kB
+build/client/assets/dracula-soft-BXkSAIEj.js                           21.08 kB │ gzip:   4.04 kB
+build/client/assets/vue-BuYVFjOK.js                                    21.48 kB │ gzip:   2.89 kB
+build/client/assets/rose-pine-CmCqftbK.js                              21.76 kB │ gzip:   3.87 kB
+build/client/assets/rose-pine-moon-CjDtw9vr.js                         21.77 kB │ gzip:   3.89 kB
+build/client/assets/rose-pine-dawn-Ds-gbosJ.js                         21.77 kB │ gzip:   3.89 kB
+build/client/assets/powershell-BIEUsx6d.js                             22.26 kB │ gzip:   4.70 kB
+build/client/assets/apl-BBq3IX1j.js                                    22.84 kB │ gzip:   4.22 kB
+build/client/assets/twig-NC5TFiHP.js                                   23.01 kB │ gzip:   4.15 kB
+build/client/assets/nim-ZlGxZxc3.js                                    23.63 kB │ gzip:   3.50 kB
+build/client/assets/vhdl-DYoNaHQp.js                                   23.78 kB │ gzip:   3.86 kB
+build/client/assets/index-BZZIYPtq.js                                  23.83 kB │ gzip:  10.76 kB
+build/client/assets/templ-dwX3ZSMB.js                                  23.97 kB │ gzip:   5.39 kB
+build/client/assets/astro-CqkE3fuf.js                                  24.07 kB │ gzip:   7.45 kB
+build/client/assets/sql-COK4E0Yg.js                                    24.32 kB │ gzip:   7.68 kB
+build/client/assets/one-light-PoHY5YXO.js                              25.30 kB │ gzip:   3.68 kB
+build/client/assets/razor-CNLDkMZG.js                                  25.81 kB │ gzip:   3.47 kB
+build/client/assets/fsharp-XplgxFYe.js                                 25.83 kB │ gzip:   4.22 kB
+build/client/assets/index-CGQ_3diL.js                                  26.40 kB │ gzip:   8.82 kB
+build/client/assets/index--mUCuqAx.js                                  26.58 kB │ gzip:  11.96 kB
+build/client/assets/nord-Ddv68eIx.js                                   26.72 kB │ gzip:   4.40 kB
+build/client/assets/system-verilog-C7L56vO4.js                         26.77 kB │ gzip:   4.88 kB
+build/client/assets/bsl-Dgyn0ogV.js                                    27.44 kB │ gzip:   8.92 kB
+build/client/assets/java-xI-RfyKK.js                                   27.49 kB │ gzip:   4.33 kB
+build/client/assets/coffee-dyiR41kL.js                                 27.75 kB │ gzip:   6.42 kB
+build/client/assets/scss-C31hgJw-.js                                   28.13 kB │ gzip:   4.43 kB
+build/client/assets/typespec-BpWG_bgh.js                               28.19 kB │ gzip:   2.83 kB
+build/client/assets/common-lisp-C7gG9l05.js                            28.50 kB │ gzip:   6.72 kB
+build/client/assets/night-owl-C39BiMTA.js                              28.91 kB │ gzip:   5.16 kB
+build/client/assets/index-DL66AcqQ.js                                  29.43 kB │ gzip:  12.02 kB
+build/client/assets/julia-BBuGR-5E.js                                  29.45 kB │ gzip:   6.13 kB
+build/client/assets/scala-DQVVAn-B.js                                  30.49 kB │ gzip:   4.32 kB
+build/client/assets/applescript-Bu5BbsvL.js                            30.78 kB │ gzip:   6.35 kB
+build/client/assets/stylus-BeQkCIfX.js                                 31.56 kB │ gzip:   8.11 kB
+build/client/assets/welcome-tKxG9cF6.js                                32.34 kB │ gzip:   9.28 kB
+build/client/assets/mermaid-Ci6OQyBP.js                                33.06 kB │ gzip:   4.65 kB
+build/client/assets/poimandres-CS3Unz2-.js                             33.49 kB │ gzip:   5.50 kB
+build/client/assets/codeql-sacFqUAJ.js                                 33.59 kB │ gzip:   4.00 kB
+build/client/assets/one-dark-pro-GBQ2dnAY.js                           33.74 kB │ gzip:   5.51 kB
+build/client/assets/crystal-DtDmRg-F.js                                33.75 kB │ gzip:   5.59 kB
+build/client/assets/tokyo-night-DBQeEorK.js                            34.36 kB │ gzip:   5.97 kB
+build/client/assets/index-BTEY-jF0.js                                  34.44 kB │ gzip:  10.36 kB
+build/client/assets/haxe-C5wWYbrZ.js                                   35.30 kB │ gzip:   5.93 kB
+build/client/assets/houston-DnULxvSX.js                                35.42 kB │ gzip:   5.78 kB
+build/client/assets/nginx-D_VnBJ67.js                                  35.73 kB │ gzip:   4.49 kB
+build/client/assets/components-BLR6lXY_.js                             35.80 kB │ gzip:  11.83 kB
+build/client/assets/erlang-B-DoSBHF.js                                 36.31 kB │ gzip:   4.44 kB
+build/client/assets/r-CwjWoCRV.js                                      36.87 kB │ gzip:  11.22 kB
+build/client/assets/index-bDNnbkc3.js                                  40.57 kB │ gzip:  13.89 kB
+build/client/assets/cobol-PTqiYgYu.js                                  40.58 kB │ gzip:  11.08 kB
+build/client/assets/jsx-runtime-DmEPBhmD.js                            40.59 kB │ gzip:  13.05 kB
+build/client/assets/asm-Dhn9LcZ4.js                                    40.85 kB │ gzip:   8.18 kB
+build/client/assets/shellscript-atvbtKCR.js                            42.71 kB │ gzip:   6.33 kB
+build/client/assets/d-BoXegm-a.js                                      43.01 kB │ gzip:   8.40 kB
+build/client/assets/haskell-BILxekzW.js                                43.21 kB │ gzip:   7.02 kB
+build/client/assets/perl-CHQXSrWU.js                                   44.54 kB │ gzip:   4.87 kB
+build/client/assets/index-DylL7VKa.js                                  44.92 kB │ gzip:  15.70 kB
+build/client/assets/catppuccin-mocha-LGGdnPYs.js                       45.61 kB │ gzip:   7.73 kB
+build/client/assets/catppuccin-latte-DRW-0cLl.js                       45.61 kB │ gzip:   7.74 kB
+build/client/assets/catppuccin-frappe-CD_QflpE.js                      45.62 kB │ gzip:   7.75 kB
+build/client/assets/catppuccin-macchiato-C-_shW-Y.js                   45.62 kB │ gzip:   7.74 kB
+build/client/assets/index-DuncmEV_.js                                  45.87 kB │ gzip:  19.52 kB
+build/client/assets/apex-COJ4H7py.js                                   46.81 kB │ gzip:   6.78 kB
+build/client/assets/ada-727ZlQH0.js                                    48.53 kB │ gzip:   6.05 kB
+build/client/assets/ruby-DeZ3UC14.js                                   51.47 kB │ gzip:   7.13 kB
+build/client/assets/go-B1SYOhNW.js                                     52.41 kB │ gzip:   6.40 kB
+build/client/assets/imba-bv_oIlVt.js                                   53.46 kB │ gzip:  10.21 kB
+build/client/assets/everforest-dark-BgDCqdQA.js                        53.75 kB │ gzip:   8.42 kB
+build/client/assets/everforest-light-C8M2exoo.js                       53.75 kB │ gzip:   8.42 kB
+build/client/assets/css-BPhBrDlE.js                                    53.80 kB │ gzip:  13.50 kB
+build/client/assets/wikitext-DCE3LsBG.js                               56.62 kB │ gzip:   4.82 kB
+build/client/assets/ComponentUploadModal-B24BK8_h.js                   56.86 kB │ gzip:  14.20 kB
+build/client/assets/markdown-UIAJJxZW.js                               56.99 kB │ gzip:   5.63 kB
+build/client/assets/latex-C-cWTeAZ.js                                  59.42 kB │ gzip:   6.01 kB
+build/client/assets/stata-DorPZHa4.js                                  61.01 kB │ gzip:  13.71 kB
+build/client/assets/html-C2L_23MC.js                                   61.33 kB │ gzip:  11.99 kB
+build/client/assets/ballerina-Du268qiB.js                              61.63 kB │ gzip:   8.31 kB
+build/client/assets/ocaml-BNioltXt.js                                  65.87 kB │ gzip:   5.17 kB
+build/client/assets/mojo-Tz6hzZYG.js                                   72.57 kB │ gzip:  10.36 kB
+build/client/assets/python-DhUJRlN_.js                                 73.53 kB │ gzip:  10.43 kB
+build/client/assets/c-C3t2pwGQ.js                                      73.97 kB │ gzip:  10.64 kB
+build/client/assets/single-fetch-4HileNil.js                           75.44 kB │ gzip:  25.62 kB
+build/client/assets/vyper-nyqBNV6O.js                                  78.23 kB │ gzip:  12.05 kB
+build/client/assets/hack-D1yCygmZ.js                                   84.64 kB │ gzip:  27.60 kB
+build/client/assets/csharp-D9R-vmeu.js                                 87.17 kB │ gzip:  10.39 kB
+build/client/assets/index-C0bcBhGa.js                                  87.36 kB │ gzip:  34.77 kB
+build/client/assets/swift-BSxZ-RaX.js                                  90.99 kB │ gzip:  14.55 kB
+build/client/assets/asciidoc-BPT9niGB.js                               93.51 kB │ gzip:   7.43 kB
+build/client/assets/racket-CzouJOBO.js                                 97.61 kB │ gzip:  15.62 kB
+build/client/assets/fortran-free-form-DKXYxT9g.js                      98.19 kB │ gzip:  12.37 kB
+build/client/assets/index-C_Lagc6p.js                                 101.33 kB │ gzip:  34.03 kB
+build/client/assets/less-BfCpw3nA.js                                  102.46 kB │ gzip:  15.13 kB
+build/client/assets/objective-c-Deuh7S70.js                           107.79 kB │ gzip:  23.25 kB
+build/client/assets/blade-a8OxSdnT.js                                 108.00 kB │ gzip:  28.67 kB
+build/client/assets/proxy-_BMUJM4X.js                                 113.53 kB │ gzip:  37.77 kB
+build/client/assets/php-B5ebYQev.js                                   113.76 kB │ gzip:  28.82 kB
+build/client/assets/mdx-sdHcTMYB.js                                   140.36 kB │ gzip:  23.62 kB
+build/client/assets/constants-CbCEC44D.js                             142.69 kB │ gzip:  35.80 kB
+build/client/assets/objective-cpp-BUEGK8hf.js                         175.60 kB │ gzip:  30.67 kB
+build/client/assets/useAuth-1DMk8s0B.js                               185.60 kB │ gzip:  50.83 kB
+build/client/assets/javascript-ySlJ1b_l.js                            198.03 kB │ gzip:  17.45 kB
+build/client/assets/tsx-B6W0miNI.js                                   198.75 kB │ gzip:  17.45 kB
+build/client/assets/jsx-BAng5TT0.js                                   201.01 kB │ gzip:  17.55 kB
+build/client/assets/typescript-Dj6nwHGl.js                            209.02 kB │ gzip:  17.02 kB
+build/client/assets/angular-ts-CKsD7JZE.js                            211.78 kB │ gzip:  17.62 kB
+build/client/assets/git-1GEse6d5.js                                   224.32 kB │ gzip:  69.48 kB
+build/client/assets/wolfram-C3FkfJm5.js                               268.60 kB │ gzip:  77.05 kB
+build/client/assets/root-urFFC1_a.js                                  282.45 kB │ gzip:  88.23 kB
+build/client/assets/index-CJgwnwko.js                                 286.30 kB │ gzip:  87.71 kB
+build/client/assets/Header-tmWkh6K7.js                                485.18 kB │ gzip: 139.54 kB
+build/client/assets/wasm-CG6Dc4jp.js                                  622.34 kB │ gzip: 230.29 kB
+build/client/assets/cpp-BksuvNSY.js                                   697.52 kB │ gzip:  50.25 kB
+build/client/assets/emacs-lisp-BX77sIaO.js                            804.67 kB │ gzip: 196.96 kB
+build/client/assets/Chat.client-BMQj6WPi.js                         1,743.69 kB │ gzip: 530.50 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 9.95s
+vite v5.4.21 building SSR bundle for production...
+transforming...
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+app/components/profile/PaginatedComponents.tsx (1:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+Deprecation [legacy-js-api]: The legacy JS API is deprecated and will be removed in Dart Sass 2.0.0.
+
+More info: https://sass-lang.com/d/legacy-js-api
+✓ 5151 modules transformed.
+x Build failed in 4.62s
+node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js (2:14): "versions" is not exported by "node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js", imported by "node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js".
+file: /Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js:2:14
+
+1: import { platform, release } from "os";
+2: import { env, versions } from "process";
+                 ^
+3: import { isCrtAvailable } from "./is-crt-available";
+4: export { crtAvailability } from "./crt-availability";
+
+    at getRollupError (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at error (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/parseAst.js:398:42)
+    at Module.error (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:17040:16)
+    at Module.traceVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:17452:29)
+    at ModuleScope.findVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:15070:39)
+    at ReturnValueScope.findVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:5673:38)
+    at FunctionBodyScope.findVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:5673:38)
+    at ReturnValueScope.findVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:5673:38)
+    at FunctionBodyScope.findVariable (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:5673:38)
+    at MemberExpression.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:7392:49)
+    at TemplateLiteral.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at ArrayExpression.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at ArrayExpression.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at VariableDeclarator.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at VariableDeclaration.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at BlockStatement.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at ArrowFunctionExpression.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at ReturnStatement.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at BlockStatement.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at ArrowFunctionExpression.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at VariableDeclarator.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at VariableDeclaration.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at ExportNamedDeclaration.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:12702:27)
+    at Program.bind (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at Module.bindReferences (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:17019:18)
+    at Graph.sortAndBindModules (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:22843:20)
+    at Graph.build (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:22741:14)
+    at file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:23432:13
+    at catchUnfinishedHookActions (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:22902:16)
+    at rollupInternal (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/rollup/dist/es/shared/node-entry.js:23427:5)
+    at Module.build (file:///Users/chiragpanchal/Downloads/Rax.diy-main%20copy%2022/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:65709:14)
+    at viteBuild (/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@remix-run/dev/dist/vite/build.js:212:5)
+    at async Promise.all (index 0)
+    at build (/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@remix-run/dev/dist/vite/build.js:245:3)
+    at Object.viteBuild (/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@remix-run/dev/dist/cli/commands.js:184:5)
+    at Object.run (/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@remix-run/dev/dist/cli/run.js:252:7) {
+  binding: 'versions',
+  code: 'MISSING_EXPORT',
+  exporter: '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js',
+  id: '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js',
+  url: 'https://rollupjs.org/troubleshooting/#error-name-is-not-exported-by-module',
+  pos: 54,
+  loc: {
+    column: 14,
+    file: '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js',
+    line: 2
+  },
+  frame: '1: import { platform, release } from "os";\n' +
+    '2: import { env, versions } from "process";\n' +
+    '                 ^\n' +
+    '3: import { isCrtAvailable } from "./is-crt-available";\n' +
+    '4: export { crtAvailability } from "./crt-availability";',
+  watchFiles: [
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/root.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.$projectId.files.load.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.cloudflare-deployment.$chatId.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.capture-screenshot.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.profile.$username.components.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.component-categories.list.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.component-categories.create.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.upload-thumbnail.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.$projectId.files.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.auto-generate.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.my-components.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/entry.server.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.check-duplicate.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.checkout.create-session.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.credits.payment-history.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deploy.status.$versionId.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.metadata.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.snapshot.$chatId.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.delete.$id.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.save-compressed.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.update.$id.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.domains.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.domain.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.status.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.templates.categories.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.forgot-password.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.get.$code.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/webcontainer.preview.$id.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/webcontainer.connect.$id.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.reset-password.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.profile.check-setup.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.$projectId.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.logs.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.oauth.$provider.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.cloudflare-deploy.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.create.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.system.diagnostics.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.supabase.variables.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.credits.purchase.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.link-project.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.delete.$id.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.models.$provider.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.unsave.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.mcp-update-config.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deployments.save.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.list.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.system.disk-info.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.vote.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.credits.balance.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.export-api-keys.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.save.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.github-branches.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.gitlab-branches.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deployments.get.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.github-template.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.gitlab-projects.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.create.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.credits.webhook.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.cloudflare-env.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.templates.list.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.supabase.query.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.local-template.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.railway-deploy.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.get.$id.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.callback.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.register.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.system.git-info.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deploy.create.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.components.use.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.credits.usage.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.check-env-key.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deploy.update.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.deploy.build.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.github-stats.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.storage.test.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.supabase-user.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/profile.$username.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/terms-of-service.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.git-proxy.$.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.logout.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/component.$code.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/forgot-password.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.save.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.auth.login.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.github-user.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/privacy-policy.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.bug-report.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/templates.$slug.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.chats.list.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/documentation.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.mcp-check.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.enhancer.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/reset-password.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/my-components.tsx',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.supabase.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.git-info.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.health.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.projects.list.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/api.models.ts',
+    '/Users/chiragpanchal/Downloads/Rax.diy-main copy 22/app/routes/templates.tsx',
+    ... 4861 more items
+  ],
+  [Symbol(augmented)]: true
+}
+ ELIFECYCLE  Command failed with exit code 1.

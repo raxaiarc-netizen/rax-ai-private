@@ -1,0 +1,46 @@
+#:schema ../node_modules/wrangler/config-schema.json
+name = "rax-router"
+main = "index.ts"
+compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2025-03-28"
+
+# Routes - handle all requests to rax-ai.com and subdomains
+routes = [
+  { pattern = "rax-ai.com/*", zone_name = "rax-ai.com" },
+  { pattern = "*.rax-ai.com/*", zone_name = "rax-ai.com" }
+]
+
+# KV Namespaces - same as Pages
+[[kv_namespaces]]
+binding = "DEPLOYMENT_KV"
+id = "a2a1d794dea14ba2b198f01c1774ae23"
+preview_id = "6730ca88ddd74e35bfedef8b9fe3769b"
+
+[[kv_namespaces]]
+binding = "BUILD_CACHE"
+id = "a0cd0195e7774b29971c017a56676bcf"
+preview_id = "f06592770b684ceeae009af400d5b751"
+
+[[kv_namespaces]]
+binding = "USER_APP_REGISTRY"
+id = "4f0458c836554e80a0acf86deadf44b7"
+preview_id = "ed17795391cb4cf5bc3863544e1f36d7"
+
+[[kv_namespaces]]
+binding = "USER_APP_HANDLERS"
+id = "f04b4bfeaeae4f6f921146b9504fe91c"
+preview_id = "2ce7be6ca87c47b29cb773b33b9ee4cc"
+
+[[kv_namespaces]]
+binding = "USER_APP_ENV_VARS"
+id = "954839d709b54e78a8889cb3f511b069"
+preview_id = "89bc175d61394e8e8b5aac6567732b6f"
+
+# Environment Variables
+[vars]
+USER_APPS_DOMAIN = "rax-ai.com"
+PAGES_DEPLOYMENT_URL = "bolt-c6t.pages.dev"
+
+# Note: Add secrets via dashboard:
+# - CLOUDFLARE_API_TOKEN
+# - CLOUDFLARE_ACCOUNT_ID

@@ -1,65 +1,91 @@
-import { json, redirect, type MetaFunction, type LoaderFunctionArgs } from '@remix-run/cloudflare';
+import { json, type MetaFunction, type LoaderFunctionArgs } from '@remix-run/cloudflare';
 import { ClientOnly } from 'remix-utils/client-only';
 import { useStore } from '@nanostores/react';
 import { Suspense, lazy, useState, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
 import { Header } from '~/components/header/Header';
 import { chatStore } from '~/lib/stores/chat';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { getAuthenticatedUser } from '~/lib/supabase/auth';
+import { WorkbenchLoadingScreen } from '~/components/workbench/WorkbenchLoadingScreen';
+import { workbenchReadyState } from '~/lib/stores/workbenchReady';
 
-// OPTIMIZED: Lazy load StarfieldBackground - it's heavy and not critical for initial render
-const StarfieldBackground = lazy(() => 
-  import('~/components/ui/StarfieldBackground').then(module => ({ 
-    default: module.StarfieldBackground 
+// PERFORMANCE: Lazy load StarfieldBackground - it's heavy and not critical for initial render
+const StarfieldBackground = lazy(() =>
+  import('~/components/ui/StarfieldBackground').then(module => ({
+    default: module.StarfieldBackground
   }))
 );
 
 export const meta: MetaFunction = () => {
-  return [{ title: 'Rax' }, { name: 'description', content: 'Talk with Rax, an AI assistant from StackBlitz' }];
+  return [{ title: 'Rax' }, { name: 'description', content: 'Talk with Rax, an expert AI assistant' }];
 };
 
 // OPTIMIZED: Add cache headers to the loader
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const env = context.cloudflare.env as any;
-  const db = env.DB;
 
-  // Optional: Check authentication but don't redirect
+  // Optional: Check authentication but don't redirect (Supabase)
   let user = null;
-  if (db && env.JWT_SECRET) {
-    try {
-      const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-      if (sessionData) {
-        user = sessionData.user;
-      }
-    } catch (error) {
-      console.error('Auth check failed:', error);
+  try {
+    const { supabase, headers } = createSupabaseServerClient(request, env);
+    const authData = await getAuthenticatedUser(supabase);
+    if (authData) {
+      user = authData.user;
     }
-  }
 
-  return json(
-    { user },
-    {
-      headers: {
-        'Cache-Control': 'private, max-age=0, must-revalidate',
-      },
-    }
-  );
+    return json(
+      { user },
+      {
+        headers: {
+          ...Object.fromEntries(headers),
+          'Cache-Control': 'private, max-age=0, must-revalidate',
+        },
+      }
+    );
+  } catch (error) {
+    console.error('Auth check failed:', error);
+    return json(
+      { user: null },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=0, must-revalidate',
+        },
+      }
+    );
+  }
 };
 
-// Simple loading skeleton component
+// PERFORMANCE: Clean loading screen with just the Rax logo centered
 const LoadingSkeleton = () => (
-  <div className="flex flex-col h-full w-full relative bg-black">
-    <div className="relative z-10 flex flex-col h-full w-full" style={{ paddingTop: 'var(--header-height)' }}>
-      {/* Header skeleton */}
-      <div className="flex items-center px-4 h-[var(--header-height)] fixed top-0 left-0 w-full bg-[#1a1b1c]">
-        <div className="w-20 h-8 bg-gray-800 rounded animate-pulse" />
-      </div>
-      {/* Content skeleton */}
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-gray-500 animate-pulse">Loading...</div>
+  <div className="flex items-center justify-center h-full w-full relative bg-black">
+    {/* Starfield-like background during loading */}
+    <div className="absolute inset-0 bg-gradient-to-b from-black via-gray-900 to-black">
+      <div className="absolute inset-0 opacity-20">
+        {[...Array(20)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute rounded-full bg-white"
+            style={{
+              width: Math.random() * 2 + 1 + 'px',
+              height: Math.random() * 2 + 1 + 'px',
+              top: Math.random() * 100 + '%',
+              left: Math.random() * 100 + '%',
+              animation: `pulse ${Math.random() * 3 + 2}s infinite`,
+            }}
+          />
+        ))}
       </div>
     </div>
+    {/* Rax logo centered */}
+    <img
+      src="/ai.v2.png"
+      alt="Rax"
+      className="relative z-10 w-32 h-auto animate-pulse"
+      style={{ animation: 'pulse 2s ease-in-out infinite' }}
+    />
   </div>
 );
 
@@ -71,24 +97,56 @@ export default function Index() {
   const { started: chatStarted } = useStore(chatStore);
   const [showBackground, setShowBackground] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [isHydrated, setIsHydrated] = useState(false);
+  const readyState = useStore(workbenchReadyState);
 
-  // OPTIMIZED: Only load StarfieldBackground after initial render
+  // PERFORMANCE: Improved loading sequence to eliminate black screen
   useEffect(() => {
-    const timer = setTimeout(() => setShowBackground(true), 100);
-    const loadTimer = setTimeout(() => setIsInitialLoad(false), 50);
+    // Mark as hydrated immediately
+    setIsHydrated(true);
+
+    // PERFORMANCE: Prefetch templates in background so "Browse Templates" loads instantly
+    import('~/lib/services/templateCacheClient').then(({ prefetchTemplates }) => {
+      prefetchTemplates();
+    });
+
+    // Load background after a brief delay for smooth transition
+    const bgTimer = setTimeout(() => setShowBackground(true), 150);
+
+    // Show main content after ensuring smooth initial paint
+    const loadTimer = setTimeout(() => setIsInitialLoad(false), 300);
+
     return () => {
-      clearTimeout(timer);
+      clearTimeout(bgTimer);
       clearTimeout(loadTimer);
     };
   }, []);
 
-  // Show minimal skeleton during very first render
-  if (isInitialLoad) {
+  // Apply overflow hidden to body for chat interface
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    document.body.style.height = '100%';
+    document.documentElement.style.height = '100%';
+
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.height = '';
+      document.documentElement.style.height = '';
+    };
+  }, []);
+
+  // PERFORMANCE: Show skeleton during SSR and initial hydration
+  if (!isHydrated || isInitialLoad) {
     return <LoadingSkeleton />;
   }
 
   return (
     <div className="flex flex-col h-full w-full relative">
+      {/* Full-screen loading when user sends first message */}
+      <AnimatePresence>
+        {readyState.showFullScreenLoading && <WorkbenchLoadingScreen />}
+      </AnimatePresence>
+
       {showBackground && (
         <div className={chatStarted ? 'opacity-0 pointer-events-none' : 'opacity-100'} style={{ transition: 'opacity 0.5s ease-out' }}>
           <Suspense fallback={<div />}>

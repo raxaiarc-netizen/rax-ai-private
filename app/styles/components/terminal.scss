@@ -1,3 +1,81 @@
+// XTerm Terminal Styles
+
+:root {
+  // Terminal colors - dark theme
+  --rax-elements-terminal-cursorColor: #58a6ff;
+  --rax-elements-terminal-cursorColorAccent: #1f6feb;
+  --rax-elements-terminal-textColor: #ffffff;
+  --rax-elements-terminal-backgroundColor: #191a1a;
+  
+  // Selection colors
+  --rax-elements-terminal-selection-backgroundColor: rgba(88, 166, 255, 0.3);
+  --rax-elements-terminal-selection-textColor: #e6edf3;
+  --rax-elements-terminal-selection-backgroundColorInactive: rgba(88, 166, 255, 0.15);
+  
+  // ANSI Colors - GitHub-inspired
+  --rax-elements-terminal-color-black: #484f58;
+  --rax-elements-terminal-color-red: #ff7b72;
+  --rax-elements-terminal-color-green: #3fb950;
+  --rax-elements-terminal-color-yellow: #d29922;
+  --rax-elements-terminal-color-blue: #58a6ff;
+  --rax-elements-terminal-color-magenta: #bc8cff;
+  --rax-elements-terminal-color-cyan: #39c5cf;
+  --rax-elements-terminal-color-white: #b1bac4;
+  
+  // Bright ANSI Colors
+  --rax-elements-terminal-color-brightBlack: #6e7681;
+  --rax-elements-terminal-color-brightRed: #ffa198;
+  --rax-elements-terminal-color-brightGreen: #56d364;
+  --rax-elements-terminal-color-brightYellow: #e3b341;
+  --rax-elements-terminal-color-brightBlue: #79c0ff;
+  --rax-elements-terminal-color-brightMagenta: #d2a8ff;
+  --rax-elements-terminal-color-brightCyan: #56d4dd;
+  --rax-elements-terminal-color-brightWhite: #f0f6fc;
+}
+
+// Light theme overrides (optional - add if you have a light theme)
+[data-theme='light'] {
+  --rax-elements-terminal-cursorColor: #0969da;
+  --rax-elements-terminal-cursorColorAccent: #0550ae;
+  --rax-elements-terminal-textColor: #24292f;
+  --rax-elements-terminal-backgroundColor: #ffffff;
+  
+  --rax-elements-terminal-selection-backgroundColor: rgba(9, 105, 218, 0.15);
+  --rax-elements-terminal-selection-textColor: #24292f;
+  --rax-elements-terminal-selection-backgroundColorInactive: rgba(9, 105, 218, 0.08);
+  
+  --rax-elements-terminal-color-black: #24292f;
+  --rax-elements-terminal-color-red: #cf222e;
+  --rax-elements-terminal-color-green: #116329;
+  --rax-elements-terminal-color-yellow: #4d2d00;
+  --rax-elements-terminal-color-blue: #0969da;
+  --rax-elements-terminal-color-magenta: #8250df;
+  --rax-elements-terminal-color-cyan: #1b7c83;
+  --rax-elements-terminal-color-white: #6e7781;
+  
+  --rax-elements-terminal-color-brightBlack: #57606a;
+  --rax-elements-terminal-color-brightRed: #a40e26;
+  --rax-elements-terminal-color-brightGreen: #1a7f37;
+  --rax-elements-terminal-color-brightYellow: #633c01;
+  --rax-elements-terminal-color-brightBlue: #218bff;
+  --rax-elements-terminal-color-brightMagenta: #a475f9;
+  --rax-elements-terminal-color-brightCyan: #3192aa;
+  --rax-elements-terminal-color-brightWhite: #8c959f;
+}
+
+// XTerm container overrides
 .xterm {
-  padding: 1rem;
+  padding: 8px;
+  
+  .xterm-viewport {
+    overflow-y: auto !important;
+  }
+  
+  .xterm-screen {
+    canvas {
+      // Ensure proper rendering
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  }
 }

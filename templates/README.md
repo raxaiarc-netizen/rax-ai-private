@@ -23,20 +23,13 @@ This directory contains local templates that can be used instead of fetching fro
 Folder names must **exactly match** the template names defined in `/app/utils/constants.ts`:
 
 - `Vite React`
-- `Vue`
-- `Angular`
-- `Expo App`
-- `NextJS Shadcn`
-- etc.
 
 ## How It Works
 
 When `USE_LOCAL_TEMPLATES = true`:
-1. Bolt checks this folder for templates first
+1. Rax checks this folder for templates first
 2. If found, loads files from here (fast! ~50ms)
 3. If not found, falls back to GitHub (slower, ~2-5s)
-
-This means you can mix local and GitHub templates!
 
 ## Example Template Structure
 
@@ -62,7 +55,7 @@ See detailed instructions in `/TEMPLATES_GUIDE.md`
 ## Tips
 
 - Keep templates minimal (only essential files)
-- Test in Bolt before committing
+- Test in Rax before committing
 - Add `.gitignore` inside each template if needed
 - Document any special setup in template's README
 

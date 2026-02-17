@@ -1,0 +1,53 @@
+// File Tree Component Styles
+
+// Flexcenter utility
+.flexcenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.size-6 {
+  width: 24px;
+  height: 24px;
+}
+
+.size-24px {
+  width: 24px;
+  height: 24px;
+}
+
+// File tree specific styles
+.fileTree {
+  overflow: hidden;
+  padding-right: 8px;
+}
+
+.fileTreeContent {
+  // Styles for tree content
+}
+
+.treeItemDir {
+  // Folder specific styles
+}
+
+.treeItem {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  
+  &.isActive {
+    // Active state handled by Tailwind classes
+  }
+}
+
+// Overflow utilities
+.of-hidden {
+  overflow: hidden;
+}
+
+// Color utilities
+.c-textNeutralWhite95 {
+  color: rgba(255, 255, 255, 0.95);
+}

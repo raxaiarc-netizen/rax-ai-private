@@ -297,7 +297,7 @@ class DebugLogger {
         this.startCapture();
       }
 
-      logger.info('Debug logger initialized');
+      logger.debug('Debug logger initialized');
     } catch (error) {
       logger.error('Failed to initialize debug logger:', error);
     }

@@ -39,7 +39,7 @@ export const PRICING_PLANS: PricingPlan[] = [
       'Access to all AI models',
       'Basic support',
     ],
-    cta: 'Current Plan',
+    cta: 'Downgrade to Free',
   },
   {
     id: 'pro',

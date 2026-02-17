@@ -1,12 +1,11 @@
 import ignore from 'ignore';
 import type { ProviderInfo } from '~/types/model';
-import type { Template } from '~/types/template';
+import type { Template, TemplateLoadResult, TemplateMetadata } from '~/types/template';
 import { STARTER_TEMPLATES, USE_LOCAL_TEMPLATES, LOCAL_TEMPLATES_PATH } from './constants';
+import { getTemplateService } from '~/lib/services/templateService';
 
 const starterTemplateSelectionPrompt = (templates: Template[]) => `
 You are an experienced developer who helps people choose the best starter template for their projects.
-IMPORTANT: Vite is preferred
-IMPORTANT: Only choose shadcn templates if the user explicitly asks for shadcn.
 
 Available templates:
 <template>
@@ -15,16 +14,16 @@ Available templates:
   <tags>basic, script</tags>
 </template>
 ${templates
-  .map(
-    (template) => `
+    .map(
+      (template) => `
 <template>
   <name>${template.name}</name>
   <description>${template.description}</description>
   ${template.tags ? `<tags>${template.tags.join(', ')}</tags>` : ''}
 </template>
 `,
-  )
-  .join('\n')}
+    )
+    .join('\n')}
 
 Response Format:
 <selection>
@@ -63,55 +62,12 @@ Important: Provide only the selection tags in your response, no additional text.
 MOST IMPORTANT: YOU DONT HAVE TIME TO THINK JUST START RESPONDING BASED ON HUNCH 
 `;
 
-const templates: Template[] = STARTER_TEMPLATES.filter((t) => !t.name.includes('shadcn'));
+const templates: Template[] = STARTER_TEMPLATES;
 
 // Fallback heuristic-based template selection when API fails
 const selectTemplateByHeuristic = (message: string): { template: string; title: string } => {
-  const lowerMessage = message.toLowerCase();
-  
-  // Check for specific keywords - using ACTUAL template names from STARTER_TEMPLATES
-  if (lowerMessage.includes('react') || lowerMessage.includes('todo') || lowerMessage.includes('app')) {
-    console.log('Heuristic: Selecting Vite React template based on keywords');
-    return {
-      template: 'Vite React',  // Matches name in STARTER_TEMPLATES
-      title: 'React Application',
-    };
-  }
-  
-  if (lowerMessage.includes('vue')) {
-    console.log('Heuristic: Selecting Vue template based on keywords');
-    return {
-      template: 'Vue',  // Matches name in STARTER_TEMPLATES
-      title: 'Vue Application',
-    };
-  }
-  
-  if (lowerMessage.includes('angular')) {
-    console.log('Heuristic: Selecting Angular template based on keywords');
-    return {
-      template: 'Angular',  // Matches name in STARTER_TEMPLATES
-      title: 'Angular Application',
-    };
-  }
-  
-  if (lowerMessage.includes('next')) {
-    console.log('Heuristic: Selecting NextJS template based on keywords');
-    return {
-      template: 'NextJS Shadcn',  // Matches name in STARTER_TEMPLATES
-      title: 'Next.js Application',
-    };
-  }
-  
-  if (lowerMessage.includes('landing') || lowerMessage.includes('website')) {
-    console.log('Heuristic: Selecting Vanilla Vite template for website');
-    return {
-      template: 'Vanilla Vite',  // Matches name in STARTER_TEMPLATES
-      title: 'Website',
-    };
-  }
-  
-  // Default to Vite React for most app requests
-  console.log('Heuristic: Defaulting to Vite React template');
+  // Only Vite React template is available
+  console.log('Heuristic: Selecting Vite React template (only template available)');
   return {
     template: 'Vite React',  // Matches name in STARTER_TEMPLATES
     title: 'Application',
@@ -136,11 +92,11 @@ const parseSelectedTemplate = (llmOutput: string): { template: string; title: st
       return null;
     }
 
-    const result = { 
-      template: templateNameMatch[1].trim(), 
-      title: titleMatch?.[1].trim() || 'Untitled Project' 
+    const result = {
+      template: templateNameMatch[1].trim(),
+      title: titleMatch?.[1].trim() || 'Untitled Project'
     };
-    
+
     console.log('Parsed template selection:', result);
     return result;
   } catch (error) {
@@ -151,13 +107,24 @@ const parseSelectedTemplate = (llmOutput: string): { template: string; title: st
 
 export const selectStarterTemplate = async (options: { message: string; model: string; provider: ProviderInfo }) => {
   const { message, model, provider } = options;
-  
-  console.log('Selecting starter template with:', { 
-    message: message.substring(0, 100), 
-    model, 
-    providerName: provider.name 
+
+  // In production, always use the default GitHub template
+  const isProduction = typeof import.meta !== 'undefined' && import.meta.env?.PROD === true;
+
+  if (isProduction) {
+    console.log('Production mode: Using default GitHub template (aaceneel/build-with-rax)');
+    return {
+      template: 'Vite React',  // This template uses githubRepo: 'aaceneel/build-with-rax'
+      title: 'Application',
+    };
+  }
+
+  console.log('Selecting starter template with:', {
+    message: message.substring(0, 100),
+    model,
+    providerName: provider.name
   });
-  
+
   try {
     const requestBody = {
       message,
@@ -166,26 +133,26 @@ export const selectStarterTemplate = async (options: { message: string; model: s
       system: starterTemplateSelectionPrompt(templates),
       streamOutput: false,
     };
-    
+
     const response = await fetch('/api/llmcall', {
       method: 'POST',
       body: JSON.stringify(requestBody),
     });
-    
+
     if (!response.ok) {
       const errorText = await response.text();
       console.error('Template selection API error:', response.status, response.statusText, errorText);
-      
+
       // Fallback: Use simple heuristic-based selection
       return selectTemplateByHeuristic(message);
     }
-  
-  const respJson = (await response.json()) as any;
-  console.log('Template selection response:', respJson);
 
-  // Handle different response formats
-  const text = respJson.text || respJson.response || respJson.content || '';
-  
+    const respJson = (await response.json()) as any;
+    console.log('Template selection response:', respJson);
+
+    // Handle different response formats
+    const text = respJson.text || respJson.response || respJson.content || '';
+
     if (!text) {
       console.error('No text in template selection response:', respJson);
       // Fallback to heuristic
@@ -251,9 +218,12 @@ export async function getTemplates(templateName: string, title?: string) {
     return null;
   }
 
-  // Try local templates first if enabled
+  // In production, always use GitHub template (aaceneel/build-with-rax)
+  const isProduction = typeof import.meta !== 'undefined' && import.meta.env?.PROD === true;
+
+  // Try local templates first if enabled (but skip in production)
   let files;
-  if (USE_LOCAL_TEMPLATES) {
+  if (USE_LOCAL_TEMPLATES && !isProduction) {
     try {
       console.log(`🔍 Attempting to load local template: ${templateName}`);
       files = await getLocalTemplateContent(templateName);
@@ -265,7 +235,11 @@ export async function getTemplates(templateName: string, title?: string) {
       files = await getGitHubRepoContent(githubRepo);
     }
   } else {
-    console.log(`📦 Loading from GitHub (local templates disabled)`);
+    if (isProduction) {
+      console.log(`📦 Production mode: Loading from GitHub (aaceneel/build-with-rax)`);
+    } else {
+      console.log(`📦 Loading from GitHub (local templates disabled)`);
+    }
     const githubRepo = template.githubRepo;
     files = await getGitHubRepoContent(githubRepo);
   }
@@ -284,7 +258,7 @@ export async function getTemplates(templateName: string, title?: string) {
    */
   {
     /*
-     *const comminLockFiles = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'];
+     *const comminLockFiles = ['package-lock.json', 'yarn.lock'];
      *filteredFiles = filteredFiles.filter((x) => comminLockFiles.includes(x.name) == false);
      */
   }
@@ -315,13 +289,13 @@ export async function getTemplates(templateName: string, title?: string) {
   const assistantMessage = `
 <raxArtifact id="imported-files" title="" type="bundled">
 ${filesToImport.files
-  .map(
-    (file) =>
-      `<raxAction type="file" filePath="${file.path}">
+      .map(
+        (file) =>
+          `<raxAction type="file" filePath="${file.path}">
 ${file.content}
 </raxAction>`,
-  )
-  .join('\n')}
+      )
+      .join('\n')}
 </raxArtifact>
 `;
   let userMessage = ``;
@@ -383,6 +357,203 @@ Your task:
 
 DO NOT recreate files that already exist in the template - build upon them.
 Dependencies are ready - just run: \`npm install && npm run dev\`
+---
+`;
+
+  return {
+    assistantMessage,
+    userMessage,
+  };
+}
+
+/**
+ * Replace environment variable placeholders in .env file content
+ */
+function replaceEnvPlaceholders(envContent: string, values: Record<string, string>): string {
+  let result = envContent;
+  
+  for (const [key, value] of Object.entries(values)) {
+    // Replace KEY=placeholder with KEY=actualValue
+    // Handles various formats: KEY=, KEY="", KEY='', KEY=placeholder
+    const regex = new RegExp(`^${key}=.*$`, 'gm');
+    result = result.replace(regex, `${key}=${value}`);
+  }
+  
+  return result;
+}
+
+/**
+ * Load a template with environment variables injected
+ */
+export async function loadTemplateWithEnv(
+  repo: string,
+  envValues: Record<string, string>
+): Promise<TemplateLoadResult> {
+  try {
+    console.log(`Loading template ${repo} with env values`);
+
+    // Fetch template files from GitHub
+    const files = await getGitHubRepoContent(repo);
+
+    if (!files || files.length === 0) {
+      throw new Error(`No files found in template repository: ${repo}`);
+    }
+
+    // Find .env.example or .env.production file
+    const envExampleFile = files.find(
+      (f) => f.path === '.env.example' || f.path === '.env.production'
+    );
+
+    let processedFiles = [...files];
+
+    // If env file exists and we have values, create a .env file with actual values
+    if (envExampleFile && Object.keys(envValues).length > 0) {
+      const updatedEnvContent = replaceEnvPlaceholders(envExampleFile.content, envValues);
+
+      // Remove any existing .env files from the template
+      processedFiles = processedFiles.filter(
+        (f) => !f.path.startsWith('.env') || f.path === '.env.example' || f.path === '.env.production'
+      );
+
+      // Add the new .env file with actual values
+      processedFiles.push({
+        name: '.env',
+        path: '.env',
+        content: updatedEnvContent,
+      });
+
+      console.log(`Created .env file with ${Object.keys(envValues).length} variables`);
+    }
+
+    // Try to fetch metadata
+    const templateService = getTemplateService();
+    const metadata = await templateService.fetchTemplateMetadata(repo);
+
+    return {
+      files: processedFiles,
+      metadata: metadata || undefined,
+    };
+  } catch (error) {
+    console.error('Error loading template with env:', error);
+    throw error;
+  }
+}
+
+/**
+ * Format template files for chat import with env context
+ */
+export async function formatTemplateForChat(
+  templateLoadResult: TemplateLoadResult,
+  templateName: string
+): Promise<{ assistantMessage: string; userMessage: string }> {
+  const { files, metadata } = templateLoadResult;
+
+  // Filter out unwanted files
+  let filteredFiles = files.filter((x) => !x.path.startsWith('.git'));
+  filteredFiles = filteredFiles.filter((x) => !x.path.startsWith('.rax'));
+
+  // Check for ignore file in .rax folder
+  const templateIgnoreFile = files.find((x) => x.path.startsWith('.rax') && x.name === 'ignore');
+
+  const filesToImport = {
+    files: filteredFiles,
+    ignoreFile: [] as typeof filteredFiles,
+  };
+
+  if (templateIgnoreFile) {
+    const ignorePatterns = templateIgnoreFile.content.split('\n').map((x) => x.trim());
+    const ig = ignore().add(ignorePatterns);
+
+    const ignoredFiles = filteredFiles.filter((x) => ig.ignores(x.path));
+    filesToImport.ignoreFile = ignoredFiles;
+  }
+
+  // Create assistant message with files
+  const assistantMessage = `
+<raxArtifact id="imported-files" title="${metadata?.label || templateName}" type="bundled">
+${filesToImport.files
+      .map(
+        (file) =>
+          `<raxAction type="file" filePath="${file.path}">
+${file.content}
+</raxAction>`
+      )
+      .join('\n')}
+</raxArtifact>
+`;
+
+  // Build user message with context
+  let userMessage = '';
+
+  // Add template prompt if exists
+  const templatePromptFile = files.find((x) => x.path.startsWith('.rax') && x.name === 'prompt');
+  if (templatePromptFile) {
+    userMessage = `
+TEMPLATE INSTRUCTIONS:
+${templatePromptFile.content}
+
+---
+`;
+  }
+
+  // Add ignored files warning if any
+  if (filesToImport.ignoreFile.length > 0) {
+    userMessage += `
+STRICT FILE ACCESS RULES - READ CAREFULLY:
+
+The following files are READ-ONLY and must never be modified:
+${filesToImport.ignoreFile.map((file) => `- ${file.path}`).join('\n')}
+
+Permitted actions:
+✓ Import these files as dependencies
+✓ Read from these files
+✓ Reference these files
+
+Strictly forbidden actions:
+❌ Modify any content within these files
+❌ Delete these files
+❌ Rename these files
+❌ Move these files
+❌ Create new versions of these files
+❌ Suggest changes to these files
+
+Any attempt to modify these protected files will result in immediate termination of the operation.
+
+If you need to make changes to functionality, create new files instead of modifying the protected ones listed above.
+---
+`;
+  }
+
+  // Add template context
+  const hasEnvFile = filteredFiles.some((f) => f.path === '.env');
+  
+  userMessage += `
+---
+IMPORTANT CONTEXT: The "${metadata?.label || templateName}" template has been imported with ${filesToImport.files.length} files.
+
+${metadata?.longDescription || metadata?.description || 'This is a pre-configured application template.'}
+
+${metadata?.features && metadata.features.length > 0 ? `
+Key Features:
+${metadata.features.map((f) => `- ${f}`).join('\n')}
+` : ''}
+
+${metadata?.tech_stack && metadata.tech_stack.length > 0 ? `
+Tech Stack: ${metadata.tech_stack.join(', ')}
+` : ''}
+
+${hasEnvFile ? `
+✅ Environment variables have been configured and are ready to use.
+` : ''}
+
+Your task:
+1. Start by saying: "I'll help you work with this ${metadata?.label || templateName} application"
+2. Review the existing code structure
+3. Help the user customize and build upon this template
+4. Provide guidance on next steps
+
+DO NOT recreate files that already exist in the template - build upon them.
+${hasEnvFile ? 'Environment is configured - just run: `npm install && npm run dev`' : 'Run: `npm install && npm run dev` to get started'}
 ---
 `;
 

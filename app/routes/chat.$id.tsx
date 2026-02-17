@@ -1,26 +1,31 @@
 import { json, redirect, type LoaderFunctionArgs } from '@remix-run/cloudflare';
 import { default as IndexRoute } from './_index';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { getAuthenticatedUser } from '~/lib/supabase/auth';
 
 export async function loader(args: LoaderFunctionArgs) {
   const { request, context, params } = args;
   const env = context.cloudflare.env as any;
-  const db = env.DB;
 
-  // Optional: Check authentication but don't redirect
+  // Optional: Check authentication but don't redirect (Supabase)
   let user = null;
-  if (db && env.JWT_SECRET) {
-    try {
-      const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-      if (sessionData) {
-        user = sessionData.user;
-      }
-    } catch (error) {
-      console.error('Auth check failed:', error);
+  try {
+    const { supabase, headers } = createSupabaseServerClient(request, env);
+    const authData = await getAuthenticatedUser(supabase);
+    if (authData) {
+      user = authData.user;
     }
-  }
 
-  return json({ id: params.id, user });
+    return json(
+      { id: params.id, user },
+      {
+        headers: Object.fromEntries(headers),
+      }
+    );
+  } catch (error) {
+    console.error('Auth check failed:', error);
+    return json({ id: params.id, user: null });
+  }
 }
 
 export default IndexRoute;

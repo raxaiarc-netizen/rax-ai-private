@@ -14,7 +14,16 @@ interface Logger {
   setLevel: (level: DebugLevel) => void;
 }
 
-let currentLevel: DebugLevel = import.meta.env.VITE_LOG_LEVEL || 'info';
+// Safe access to import.meta.env for Cloudflare Workers compatibility
+let currentLevel: DebugLevel = 'info';
+try {
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_LOG_LEVEL) {
+    currentLevel = import.meta.env.VITE_LOG_LEVEL as DebugLevel;
+  }
+} catch {
+  // Fallback to 'info' if import.meta.env is not available (e.g., in Cloudflare Workers)
+  currentLevel = 'info';
+}
 
 export const logger: Logger = {
   trace: (...messages: any[]) => logWithDebugCapture('trace', undefined, messages),
@@ -53,15 +62,20 @@ function log(level: DebugLevel, scope: string | undefined, messages: any[]) {
   }
 
   const allMessages = messages.reduce((acc, current) => {
+    // Convert objects to JSON for better visibility
+    const currentStr = typeof current === 'object' && current !== null
+      ? JSON.stringify(current, null, 2)
+      : current;
+    
     if (acc.endsWith('\n')) {
-      return acc + current;
+      return acc + currentStr;
     }
 
     if (!acc) {
-      return current;
+      return currentStr;
     }
 
-    return `${acc} ${current}`;
+    return `${acc} ${currentStr}`;
   }, '');
 
   const labelBackgroundColor = getColorForLevel(level);

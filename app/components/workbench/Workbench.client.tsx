@@ -20,15 +20,17 @@ import { renderLogger } from '~/utils/logger';
 import { EditorPanel } from './EditorPanel';
 import { Preview } from './Preview';
 import { PreviewSimple } from './PreviewSimple';
+import { TerminalView } from './TerminalView';
 import useViewport from '~/lib/hooks';
+import { setMonacoReady, setTerminalReady, setWebContainerReady } from '~/lib/stores/workbenchReady';
 
-import { usePreviewStore } from '~/lib/stores/previews';
+
 import { chatStore } from '~/lib/stores/chat';
 import type { ElementInfo } from './Inspector';
-import { ExportChatButton } from '~/components/chat/chatExportAndImport/ExportChatButton';
-import { useChatHistory } from '~/lib/persistence';
+import { useChatHistory, chatId } from '~/lib/persistence';
 import { streamingState } from '~/lib/stores/streaming';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { initializeWorkingDirectory, IS_ELECTRON } from '~/lib/runtime/factory';
 
 interface WorkspaceProps {
   chatStarted?: boolean;
@@ -276,6 +278,8 @@ export const Workbench = memo(
   }: WorkspaceProps) => {
     renderLogger.trace('Workbench');
 
+    const currentChatId = useStore(chatId); // Use the chatId atom from persistence
+
     const [fileHistory, setFileHistory] = useState<Record<string, FileHistory>>({});
 
     // const modifiedFiles = Array.from(useStore(workbenchStore.unsavedFiles).keys());
@@ -293,30 +297,174 @@ export const Workbench = memo(
     const isSmallViewport = useViewport(1024);
     const streaming = useStore(streamingState);
     const { exportChat } = useChatHistory();
-    const [isSyncing, setIsSyncing] = useState(false);
 
     const setSelectedView = (view: WorkbenchViewType) => {
       workbenchStore.currentView.set(view);
     };
 
     useEffect(() => {
-      if (hasPreview) {
-        setSelectedView('preview');
-      }
-    }, [hasPreview]);
-
-    useEffect(() => {
       workbenchStore.setDocuments(files);
     }, [files]);
 
+    // Track WebContainer readiness
+    useEffect(() => {
+      if (chatStarted) {
+        import('~/lib/webcontainer').then(({ webcontainer, webcontainerContext }) => {
+          if (webcontainerContext.loaded) {
+            setWebContainerReady();
+          } else if (webcontainer) {
+            webcontainer.then(() => {
+              setWebContainerReady();
+            });
+          } else {
+            // No WebContainer (Electron mode)
+            setWebContainerReady();
+          }
+        });
+      }
+    }, [chatStarted]);
+
+    // Initialize working directory and native preview polling for Electron mode
+    useEffect(() => {
+      if (!chatStarted || !IS_ELECTRON) {
+        return;
+      }
+
+      // Ensure we have a valid chatId before initializing
+      if (!currentChatId) {
+        console.warn('[Workbench] Skipping initialization - waiting for valid chatId');
+        return;
+      }
+
+      let cleanedUp = false;
+
+      const initWorkbench = async () => {
+        try {
+          const { workingDirectoryStore } = await import('~/lib/stores/workingDirectory');
+
+          // If already initialized (e.g., by useChatHistory for imported projects), skip
+          if (workingDirectoryStore.isPathInitialized()) {
+            console.log('[Workbench] Working directory already initialized, skipping');
+            setTerminalReady();
+            return;
+          }
+
+          // Check if this chat has a linked project — resolve its directory from the registry
+          const { projectId: projectIdAtom } = await import('~/lib/persistence');
+          const linkedProjectId = projectIdAtom.get();
+
+          if (linkedProjectId) {
+            console.log('[Workbench] Chat is linked to project:', linkedProjectId);
+
+            // Ask StorageService for the actual project directory
+            const projectDir = await (window as any).electronAPI?.storage?.getProjectDir?.(linkedProjectId);
+
+            if (projectDir) {
+              console.log('[Workbench] Resolved project directory from registry:', projectDir);
+              await initializeWorkingDirectory(currentChatId, projectDir);
+
+              if (cleanedUp) return;
+
+              setTerminalReady();
+              return;
+            }
+
+            // Fallback: wait briefly for useChatHistory to initialize
+            await new Promise(resolve => setTimeout(resolve, 300));
+
+            if (workingDirectoryStore.isPathInitialized()) {
+              console.log('[Workbench] Working directory initialized by useChatHistory');
+              setTerminalReady();
+              return;
+            }
+          }
+
+          // No linked project — this is a brand-new chat, use default path
+          console.log('[Workbench] Initializing default working directory for chat:', currentChatId);
+          await initializeWorkingDirectory(currentChatId);
+
+          if (cleanedUp) return;
+
+          console.log('[Workbench] Working directory initialized successfully');
+          setTerminalReady();
+        } catch (error) {
+          console.error('[Workbench] Failed to initialize working directory:', error);
+          toast.error('Failed to initialize project directory');
+        }
+      };
+
+      initWorkbench();
+
+      return () => {
+        cleanedUp = true;
+      };
+    }, [chatStarted, currentChatId]);
+
     // Initialize deployment when chat starts
     useEffect(() => {
-      if (chatStarted && Object.keys(files).length > 0) {
-        // Generate a project ID from the current timestamp or use a stable identifier
-        const projectId = `project-${Date.now()}`;
-        workbenchStore.initializeProjectDeployment(projectId);
+      if (chatStarted && currentChatId) {
+        const initializeProject = async () => {
+          try {
+            // 1. Check the projectId atom first — set reliably by useChatHistory
+            const { projectId: projectIdAtom } = await import('~/lib/persistence');
+            let existingProjectId = projectIdAtom.get() || null;
+
+            // 2. Fallback: check localStorage
+            if (!existingProjectId) {
+              existingProjectId = localStorage.getItem(`project-for-chat-${currentChatId}`);
+            }
+
+            if (existingProjectId) {
+              workbenchStore.initializeProjectDeployment(existingProjectId);
+              return;
+            }
+
+            // 3. No project linked yet — only create for brand-new chats (not imported ones)
+            if (typeof window !== 'undefined') {
+              const { getSupabaseBrowserClient } = await import('~/lib/supabase/client');
+              const supabase = getSupabaseBrowserClient();
+              const { data: { session } } = await supabase.auth.getSession();
+
+              if (session) {
+                const { ProjectAPI } = await import('~/lib/api/projectApi');
+
+                // Auto-create a project for this new chat
+                // IMPORTANT: StorageService.createProject uses chat_id to determine
+                // the directory as ~/rax-projects/{chatId} — same as saveChat
+                const project = await ProjectAPI.createProject({
+                  name: `Chat Project ${new Date().toLocaleDateString()}`,
+                  description: 'Auto-created from chat',
+                  framework: 'react',
+                  chatId: currentChatId,
+                });
+
+                // Link project ↔ chat
+                try {
+                  const { ChatAPI } = await import('~/lib/api/chatApi');
+                  await ChatAPI.linkProjectToChat(currentChatId!, project.id);
+                } catch (linkError) {
+                  console.warn('Could not link project to chat (non-critical):', linkError);
+                }
+
+                projectIdAtom.set(project.id);
+                localStorage.setItem(`project-for-chat-${currentChatId}`, project.id);
+                workbenchStore.initializeProjectDeployment(project.id);
+              } else {
+                console.warn('⚠️ Not authenticated - files will not persist');
+                const tempId = `local-${Date.now()}`;
+                workbenchStore.initializeProjectDeployment(tempId);
+              }
+            }
+          } catch (error) {
+            console.error('Failed to initialize project:', error);
+            const tempId = `local-${Date.now()}`;
+            workbenchStore.initializeProjectDeployment(tempId);
+          }
+        };
+
+        initializeProject();
       }
-    }, [chatStarted, files]);
+    }, [chatStarted, currentChatId]);
 
     const onEditorChange = useCallback<OnEditorChange>((update) => {
       workbenchStore.setCurrentDocumentContent(update.content);
@@ -335,8 +483,7 @@ export const Workbench = memo(
         .saveCurrentDocument()
         .then(() => {
           // Explicitly refresh all previews after a file save
-          const previewStore = usePreviewStore();
-          previewStore.refreshAllPreviews();
+          workbenchStore.refreshAllPreviews();
         })
         .catch(() => {
           toast.error('Failed to update file content');
@@ -352,117 +499,55 @@ export const Workbench = memo(
       workbenchStore.currentView.set('diff');
     }, []);
 
-    const handleSyncFiles = useCallback(async () => {
-      setIsSyncing(true);
-
-      try {
-        const directoryHandle = await window.showDirectoryPicker();
-        await workbenchStore.syncFiles(directoryHandle);
-        toast.success('Files synced successfully');
-      } catch (error) {
-        console.error('Error syncing files:', error);
-        toast.error('Failed to sync files');
-      } finally {
-        setIsSyncing(false);
-      }
-    }, []);
-
     return (
       chatStarted && (
         <div className="h-full w-full pl-0 pr-2 lg:pr-4 pb-2">
-              <div
-                className={classNames(
-                  'h-full flex flex-col bg-rax-elements-background-depth-2 border border-rax-elements-borderColor shadow-sm rounded-3xl overflow-hidden',
-                  {
-                    'border-t-transparent': selectedView === 'preview',
-                  },
-                )}
+          <div
+            className={classNames(
+              'h-full flex flex-col bg-rax-elements-background-depth-2 border border-rax-elements-borderColor shadow-sm rounded-3xl overflow-hidden',
+            )}
+          >
+            <div className="relative flex-1 overflow-hidden">
+              <View
+                initial={{ x: '-100%' }}
+                animate={{
+                  x: selectedView === 'terminal' ? '0%' : '-100%'
+                }}
               >
-                {selectedView === 'code' && (
-                  <div className="flex items-center px-3 py-0 border-b border-rax-elements-borderColor gap-0">
-                    <div className="ml-auto" />
-                    <div className="flex overflow-y-auto">
-                      {/* Export Chat Button */}
-                      <ExportChatButton exportChat={exportChat} />
-
-                      {/* Sync Button */}
-                      <div className="flex border border-rax-elements-borderColor rounded-md overflow-hidden ml-1">
-                        <DropdownMenu.Root>
-                          <DropdownMenu.Trigger
-                            disabled={isSyncing || streaming}
-                            className="rounded-md items-center justify-center [&:is(:disabled,.disabled)]:cursor-not-allowed [&:is(:disabled,.disabled)]:opacity-60 px-3 py-1.5 text-xs bg-accent-500 text-white hover:text-rax-elements-item-contentAccent [&:not(:disabled,.disabled)]:hover:bg-rax-elements-button-primary-backgroundHover outline-accent-500 flex gap-1.7"
-                          >
-                            {isSyncing ? 'Syncing...' : 'Sync'}
-                            <span className={classNames('i-ph:caret-down transition-transform')} />
-                          </DropdownMenu.Trigger>
-                          <DropdownMenu.Content
-                            className={classNames(
-                              'min-w-[240px] z-[250]',
-                              'bg-white dark:bg-[#141414]',
-                              'rounded-lg shadow-lg',
-                              'border border-gray-200/50 dark:border-gray-800/50',
-                              'animate-in fade-in-0 zoom-in-95',
-                              'py-1',
-                            )}
-                            sideOffset={5}
-                            align="end"
-                          >
-                            <DropdownMenu.Item
-                              className={classNames(
-                                'cursor-pointer flex items.center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
-                              )}
-                              onClick={handleSyncFiles}
-                              disabled={isSyncing}
-                            >
-                              <div className="flex items-center gap-2">
-                                {isSyncing ? (
-                                  <div className="i-ph:spinner" />
-                                ) : (
-                                  <div className="i-ph:cloud-arrow-down" />
-                                )}
-                                <span>{isSyncing ? 'Syncing...' : 'Sync Files'}</span>
-                              </div>
-                            </DropdownMenu.Item>
-                          </DropdownMenu.Content>
-                        </DropdownMenu.Root>
-                      </div>
-
-                      {/* Toggle Terminal Button */}
-                      <div className="flex border border-rax-elements-borderColor rounded-md overflow-hidden ml-1">
-                        <button
-                          onClick={() => {
-                            workbenchStore.toggleTerminal(!workbenchStore.showTerminal.get());
-                          }}
-                          className="rounded-md items-center justify-center [&:is(:disabled,.disabled)]:cursor-not-allowed [&:is(:disabled,.disabled)]:opacity-60 px-3 py-1.5 text-xs bg-accent-500 text-white hover:text-rax-elements-item-contentAccent [&:not(:disabled,.disabled)]:hover:bg-rax-elements-button-primary-backgroundHover outline-accent-500 flex gap-1.7"
-                        >
-                          <div className="i-ph:terminal" />
-                          Toggle Terminal
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div className="relative flex-1 overflow-hidden">
-                  <View initial={{ x: '0%' }} animate={{ x: selectedView === 'code' ? '0%' : '-100%' }}>
-                    <EditorPanel
-                      editorDocument={currentDocument}
-                      isStreaming={isStreaming}
-                      selectedFile={selectedFile}
-                      files={files}
-                      unsavedFiles={unsavedFiles}
-                      fileHistory={fileHistory}
-                      onFileSelect={onFileSelect}
-                      onEditorScroll={onEditorScroll}
-                      onEditorChange={onEditorChange}
-                      onFileSave={onFileSave}
-                      onFileReset={onFileReset}
-                    />
-                  </View>
-                  <View initial={{ x: '100%' }} animate={{ x: selectedView === 'preview' ? '0%' : '100%' }}>
-                    <Preview setSelectedElement={setSelectedElement} />
-                  </View>
-                </div>
-              </div>
+                <TerminalView onTerminalReady={() => setTerminalReady()} />
+              </View>
+              <View
+                initial={{ x: '0%' }}
+                animate={{
+                  x: selectedView === 'terminal' ? '100%' : selectedView === 'code' ? '0%' : '-100%'
+                }}
+              >
+                <EditorPanel
+                  editorDocument={currentDocument}
+                  isStreaming={isStreaming}
+                  selectedFile={selectedFile}
+                  files={files}
+                  unsavedFiles={unsavedFiles}
+                  fileHistory={fileHistory}
+                  onFileSelect={onFileSelect}
+                  onEditorScroll={onEditorScroll}
+                  onEditorChange={onEditorChange}
+                  onFileSave={onFileSave}
+                  onFileReset={onFileReset}
+                  exportChat={exportChat}
+                  onMonacoReady={() => setMonacoReady()}
+                />
+              </View>
+              <View
+                initial={{ x: '100%' }}
+                animate={{
+                  x: selectedView === 'preview' ? '0%' : '100%'
+                }}
+              >
+                <Preview setSelectedElement={setSelectedElement} />
+              </View>
+            </div>
+          </div>
         </div>
       )
     );

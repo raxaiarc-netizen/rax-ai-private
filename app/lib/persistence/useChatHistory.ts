@@ -29,6 +29,7 @@ export interface ChatHistoryItem {
 export const chatId = atom<string | undefined>(undefined);
 export const description = atom<string | undefined>(undefined);
 export const chatMetadata = atom<IChatMetadata | undefined>(undefined);
+export const projectId = atom<string | undefined>(undefined);
 
 export function useChatHistory() {
   const navigate = useNavigate();
@@ -44,137 +45,203 @@ export function useChatHistory() {
 
   useEffect(() => {
     // Optional: Check authentication but don't block
-    const isAuthenticated = ChatAPI.isAuthenticated();
-    if (!isAuthenticated) {
-      console.warn('Not authenticated - some features may be limited');
-    }
+    const checkAuthAndLoadChat = async () => {
+      const isAuthenticated = await ChatAPI.isAuthenticated();
+      if (!isAuthenticated) {
+        console.warn('Not authenticated - some features may be limited');
+      }
 
-    if (mixedId) {
-      // Load chat from cloud
-      ChatAPI.getChatById(mixedId)
-        .then(async (chat) => {
-          if (chat && chat.messages && chat.messages.length > 0) {
-            // Parse snapshot from metadata if available
-            const snapshot = chat.metadata?.snapshot as Snapshot | undefined;
-            const validSnapshot = snapshot || { chatIndex: '', files: {} };
-            const summary = validSnapshot.summary;
+      if (mixedId) {
+        // Load chat from cloud
+        ChatAPI.getChatById(mixedId)
+          .then(async (chat) => {
+            // Debug: Log the chat object structure
+            console.log('[useChatHistory] Loaded chat:', {
+              id: chat?.id,
+              hasChat: !!chat,
+              hasMessages: !!chat?.messages,
+              messagesIsArray: Array.isArray(chat?.messages),
+              messagesLength: chat?.messages?.length,
+              hasProjectId: !!chat?.project_id,
+              projectId: chat?.project_id
+            });
 
-            const rewindId = searchParams.get('rewindTo');
-            let startingIdx = -1;
-            const endingIdx = rewindId
-              ? chat.messages.findIndex((m) => m.id === rewindId) + 1
-              : chat.messages.length;
-            const snapshotIndex = chat.messages.findIndex((m) => m.id === validSnapshot.chatIndex);
+            // Check if this is a valid chat (either has messages OR is an imported project)
+            const hasMessages = chat && chat.messages && chat.messages.length > 0;
+            // Detect imported project: has project_id, empty messages, and source_type indicates import
+            const isImportedProject = chat && chat.messages && chat.messages.length === 0 && chat.project_id;
 
-            if (snapshotIndex >= 0 && snapshotIndex < endingIdx) {
-              startingIdx = snapshotIndex;
-            }
+            console.log('[useChatHistory] Validation:', { hasMessages, isImportedProject, projectId: chat.project_id });
 
-            if (snapshotIndex > 0 && chat.messages[snapshotIndex].id == rewindId) {
-              startingIdx = -1;
-            }
+            if (hasMessages || isImportedProject) {
+              // Set chat ID first so other components can use it
+              chatId.set(chat.id);
 
-            let filteredMessages = chat.messages.slice(startingIdx + 1, endingIdx);
-            let archivedMessages: Message[] = [];
+              // Try to load files from S3 if there's an associated project
+              let currentProjectId = chat.project_id; // Use project_id from chat directly
 
-            if (startingIdx >= 0) {
-              archivedMessages = chat.messages.slice(0, startingIdx + 1);
-            }
+              // In Electron, project_id is always reliably stored in .rax/chat.json
+              // For web, fall back to localStorage for backwards compatibility
+              if (!currentProjectId && !(window as any).electronAPI) {
+                currentProjectId = localStorage.getItem(`project-for-chat-${chat.id}`);
+              }
 
-            setArchivedMessages(archivedMessages);
+              // Set the project ID atom so other components can use it BEFORE loading files
+              if (currentProjectId) {
+                projectId.set(currentProjectId);
+              }
 
-            if (startingIdx > 0) {
-              const files = Object.entries(validSnapshot?.files || {})
-                .map(([key, value]) => {
-                  if (value?.type !== 'file') {
-                    return null;
+              // Check if we're rewinding
+              const rewindId = searchParams.get('rewindTo');
+              const isRewinding = !!rewindId;
+
+              // For imported projects with local_path, initialize working directory and load files
+              if (isImportedProject && currentProjectId) {
+                try {
+                  console.log(`🔍 Validating imported project: ${currentProjectId}`);
+                  const { ProjectAPI } = await import('~/lib/api/projectApi');
+                  const project = await ProjectAPI.getProject(currentProjectId);
+
+                  // Validate project exists
+                  if (!project) {
+                    throw new Error('Project not found');
                   }
 
-                  return {
-                    content: value.content,
-                    path: key,
-                  };
-                })
-                .filter((x): x is { content: string; path: string } => !!x);
-              const projectCommands = await detectProjectCommands(files);
+                  // Check if this is actually an imported project (has source_type indicating import)
+                  const isActuallyImported = project.source_type === 'imported-local' || project.source_type === 'imported-github';
 
-              const commandActionsString = createCommandActionsString(projectCommands);
+                  if (!isActuallyImported) {
+                    // This is a regular project (created through chat), not an imported one
+                    // Don't try to load from local_path
+                    console.log('[useChatHistory] Project is not imported, skipping native file loading');
+                    // NOTE: Don't throw - continue to process messages and set ready state
+                    // Files will be loaded from S3 in the regular flow below (line 174)
+                  } else {
+                    // For imported projects, local_path is required
+                    if (!project.local_path) {
+                      throw new Error('Project is missing local_path - it may have been moved or deleted. Try re-importing the project.');
+                    }
 
-              filteredMessages = [
-                {
-                  id: generateId(),
-                  role: 'user',
-                  content: `Restore project from snapshot`,
-                  annotations: ['no-store', 'hidden'],
-                },
-                {
-                  id: chat.messages[snapshotIndex].id,
-                  role: 'assistant',
-                  content: `Rax Restored your chat from a snapshot. You can revert this message to load the full chat history.
-                  <raxArtifact id="restored-project-setup" title="Restored Project & Setup" type="bundled">
-                  ${Object.entries(snapshot?.files || {})
-                    .map(([key, value]) => {
-                      if (value?.type === 'file') {
-                        return `
-                      <raxAction type="file" filePath="${key}">
-${value.content}
-                      </raxAction>
-                      `;
-                      } else {
-                        return ``;
+                    // Validate the local path exists (Electron only)
+                    if ((window as any).electronAPI?.projectImport?.validatePath) {
+                      const pathExists = await (window as any).electronAPI.projectImport.validatePath(project.local_path);
+                      if (!pathExists) {
+                        throw new Error(`Project directory not found: ${project.local_path}\n\nPlease re-import the project or update its location.`);
                       }
-                    })
-                    .join('\n')}
-                  ${commandActionsString} 
-                  </raxArtifact>
-                  `,
-                  annotations: [
-                    'no-store',
-                    ...(summary
-                      ? [
-                          {
-                            chatId: chat.messages[snapshotIndex].id,
-                            type: 'chatSummary',
-                            summary,
-                          } satisfies ContextAnnotation,
-                        ]
-                      : []),
-                  ],
-                },
-                ...filteredMessages,
-              ];
-              restoreSnapshot(mixedId, snapshot);
+                    }
+
+                    console.log(`📂 Loading imported project from: ${project.local_path}`);
+                    toast.info('Loading project files...', { autoClose: 2000 });
+
+                    // Set working directory to the imported project's path
+                    const { initializeWorkingDirectory } = await import('~/lib/runtime/factory');
+                    await initializeWorkingDirectory(chat.id, project.local_path);
+
+                    // Signal that terminal is ready for imported projects
+                    const { setTerminalReady } = await import('~/lib/stores/workbenchReady');
+                    setTerminalReady();
+
+                    console.log('✅ Imported project loaded successfully');
+                    toast.success('Project files loaded', { autoClose: 2000 });
+                  }
+                } catch (error) {
+                  console.error('Failed to validate/load imported project:', error);
+                  const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+                  toast.error(`Failed to load project: ${errorMessage}`, { autoClose: 5000 });
+
+                  // Still allow the chat to open, but show an error state
+                  // The workbench will show empty files
+                }
+              }
+
+              // Load files from S3 if we have a project ID (skip during rewind — files will be replayed)
+              if (hasMessages && currentProjectId && !currentProjectId.startsWith('local-') && !isRewinding) {
+                try {
+                  await workbenchStore.loadFilesFromCloud(currentProjectId);
+                } catch (error) {
+                  console.warn('Could not load files from S3, using snapshot instead:', error);
+                }
+              }
+
+              // Calculate message slice point (only for chats with messages)
+              if (hasMessages) {
+                const endingIdx = rewindId
+                  ? chat.messages.findIndex((m) => m.id === rewindId) + 1
+                  : chat.messages.length;
+
+                const filteredMessages = chat.messages.slice(0, endingIdx);
+
+                setInitialMessages(filteredMessages);
+
+                // If rewinding, persist the truncated messages back to the server
+                // so the rewind is permanent (user doesn't lose the rewind on refresh)
+                if (isRewinding && endingIdx < chat.messages.length) {
+                  try {
+                    console.log(`[Rewind] Persisting rewind: keeping ${endingIdx} of ${chat.messages.length} messages`);
+                    await ChatAPI.updateChat(
+                      chat.id,
+                      filteredMessages,
+                      chat.title || undefined,
+                      typeof chat.metadata === 'string' ? JSON.parse(chat.metadata) : chat.metadata,
+                    );
+
+                    // Clean up the rewindTo param from URL so refresh doesn't re-rewind
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('rewindTo');
+                    window.history.replaceState({}, '', url.toString());
+
+                    console.log('[Rewind] Rewind persisted successfully');
+                  } catch (error) {
+                    console.error('[Rewind] Failed to persist rewind:', error);
+                    // Continue anyway — messages are already sliced in memory
+                  }
+
+                  // Track the truncated count so subsequent saves work correctly
+                  lastSavedMessageCount.current = filteredMessages.length;
+                } else {
+                  // Track loaded messages to prevent immediate redundant save
+                  lastSavedMessageCount.current = chat.messages.length;
+                }
+              } else {
+                // Imported project with no messages yet
+                setInitialMessages([]);
+                lastSavedMessageCount.current = 0;
+              }
+
+              setUrlId(chat.id);
+              description.set(chat.title || undefined);
+              chatId.set(chat.id);
+
+              // Parse metadata if it's a string
+              const parsedMetadata = typeof chat.metadata === 'string'
+                ? JSON.parse(chat.metadata)
+                : chat.metadata;
+              chatMetadata.set(parsedMetadata as IChatMetadata);
+            } else {
+              // Only navigate away if chat is truly invalid (not found or corrupted)
+              console.error('[useChatHistory] Invalid chat detected - redirecting to home', {
+                chat,
+                hasMessages,
+                isImportedProject
+              });
+              navigate('/', { replace: true });
             }
 
-            setInitialMessages(filteredMessages);
-            setUrlId(chat.id);
-            description.set(chat.title || undefined);
-            chatId.set(chat.id);
-            
-            // Track loaded messages to prevent immediate redundant save
-            lastSavedMessageCount.current = chat.messages.length;
-            
-            // Parse metadata if it's a string
-            const parsedMetadata = typeof chat.metadata === 'string' 
-              ? JSON.parse(chat.metadata) 
-              : chat.metadata;
-            chatMetadata.set(parsedMetadata as IChatMetadata);
-          } else {
+            setReady(true);
+          })
+          .catch((error) => {
+            console.error(error);
+            logStore.logError('Failed to load chat from cloud', error);
+            toast.error('Failed to load chat: ' + error.message);
             navigate('/', { replace: true });
-          }
+          });
+      } else {
+        // New chat
+        setReady(true);
+      }
+    };
 
-          setReady(true);
-        })
-        .catch((error) => {
-          console.error(error);
-          logStore.logError('Failed to load chat from cloud', error);
-          toast.error('Failed to load chat: ' + error.message);
-          navigate('/', { replace: true });
-        });
-    } else {
-      // New chat
-      setReady(true);
-    }
+    checkAuthAndLoadChat();
   }, [mixedId, navigate, searchParams]);
 
   const takeSnapshot = useCallback(
@@ -197,32 +264,41 @@ ${value.content}
   );
 
   const restoreSnapshot = useCallback(async (id: string, snapshot?: Snapshot) => {
-    const container = await webcontainer;
-
     const validSnapshot = snapshot || { chatIndex: '', files: {} };
 
     if (!validSnapshot?.files) {
       return;
     }
 
-    Object.entries(validSnapshot.files).forEach(async ([key, value]) => {
-      if (key.startsWith(container.workdir)) {
-        key = key.replace(container.workdir, '');
-      }
+    const container = await webcontainer;
 
-      if (value?.type === 'folder') {
-        await container.fs.mkdir(key, { recursive: true });
-      }
-    });
-    Object.entries(validSnapshot.files).forEach(async ([key, value]) => {
-      if (value?.type === 'file') {
-        if (key.startsWith(container.workdir)) {
-          key = key.replace(container.workdir, '');
+    if (container) {
+      // WebContainer mode — write directly to virtual filesystem
+      for (const [key, value] of Object.entries(validSnapshot.files)) {
+        let resolvedKey = key;
+        if (resolvedKey.startsWith(container.workdir)) {
+          resolvedKey = resolvedKey.replace(container.workdir, '');
         }
 
-        await container.fs.writeFile(key, value.content, { encoding: value.isBinary ? undefined : 'utf8' });
+        if (value?.type === 'folder') {
+          await container.fs.mkdir(resolvedKey, { recursive: true });
+        }
       }
-    });
+      for (const [key, value] of Object.entries(validSnapshot.files)) {
+        if (value?.type === 'file') {
+          let resolvedKey = key;
+          if (resolvedKey.startsWith(container.workdir)) {
+            resolvedKey = resolvedKey.replace(container.workdir, '');
+          }
+
+          await container.fs.writeFile(resolvedKey, value.content, { encoding: value.isBinary ? undefined : 'utf8' });
+        }
+      }
+    } else {
+      // Native/Electron mode — update the files store directly
+      // The files store uses virtual paths (/home/project/...) which matches snapshot keys
+      workbenchStore.files.set(validSnapshot.files as any);
+    }
   }, []);
 
   const storeMessageHistory = useCallback(async (messages: Message[]) => {
@@ -235,7 +311,9 @@ ${value.content}
 
     let _urlId = urlId;
 
-    if (!urlId && firstArtifact?.id) {
+    // Only use firstArtifact.id as fallback if we don't have a chatId yet
+    // This prevents template artifacts from overwriting the real chat ID
+    if (!urlId && firstArtifact?.id && !chatId.get()) {
       _urlId = firstArtifact.id;
       navigateChat(_urlId);
       setUrlId(_urlId);
@@ -273,10 +351,17 @@ ${value.content}
     let finalChatId = chatId.get();
 
     // Create new chat if this is the first message
+    // Pass the current chatId if it exists (e.g., from imported projects) to preserve project_id
     if (initialMessages.length === 0 && !finalChatId) {
       try {
         isSavingRef.current = true;
-        const newChat = await ChatAPI.createChat(allMessages, description.get() || undefined, chatMetadata.get());
+        // Pass urlId (chat ID from URL) to preserve project link for imported projects
+        const newChat = await ChatAPI.createChat(
+          allMessages,
+          description.get() || undefined,
+          chatMetadata.get(),
+          urlId || undefined
+        );
         finalChatId = newChat.id;
         chatId.set(finalChatId);
         lastSavedMessageCount.current = currentMessageCount;
@@ -344,7 +429,7 @@ ${value.content}
       try {
         const sourceId = mixedId || listItemId;
         const sourceChat = await ChatAPI.getChatById(sourceId);
-        
+
         if (!sourceChat) {
           throw new Error('Source chat not found');
         }
@@ -382,7 +467,7 @@ ${value.content}
 
       try {
         const chat = await ChatAPI.getChatById(id);
-        
+
         if (!chat) {
           throw new Error('Chat not found');
         }

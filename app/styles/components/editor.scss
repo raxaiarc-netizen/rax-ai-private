@@ -99,7 +99,7 @@
 
   --cm-tooltip-backgroundColorSelected: var(
     --rax-elements-editor-tooltip-backgroundColorSelected,
-    theme('colors.alpha.accent.30')
+    rgba(61, 131, 255, 0.3)
   );
 
   --cm-tooltip-textColorSelected: var(
@@ -112,24 +112,17 @@
   --cm-searchMatch-backgroundColor: var(--rax-elements-editor-searchMatch-backgroundColor, rgba(234, 92, 0, 0.33));
 }
 
-html[data-theme='light'] {
-  --rax-elements-editor-gutter-textColor: #237893;
-  --rax-elements-editor-gutter-activeLineTextColor: var(--rax-elements-textPrimary);
-  --rax-elements-editor-foldGutter-textColorHover: var(--rax-elements-textPrimary);
-  --rax-elements-editor-activeLineBackgroundColor: rgb(50 53 63 / 5%);
-  --rax-elements-editor-tooltip-backgroundColorSelected: theme('colors.alpha.accent.20');
-  --rax-elements-editor-search-button-backgroundColor: theme('colors.gray.100');
-  --rax-elements-editor-search-button-backgroundColorHover: theme('colors.alpha.gray.10');
-}
-
-html[data-theme='dark'] {
-  --cm-backgroundColor: var(--rax-elements-bg-depth-2);
+/* Dark theme styles */
+html[data-theme='dark'],
+:root {
+  --cm-backgroundColor: #191a1a;
+  --cm-gutter-backgroundColor: #191a1a;
   --rax-elements-editor-gutter-textColor: var(--rax-elements-textTertiary);
   --rax-elements-editor-gutter-activeLineTextColor: var(--rax-elements-textSecondary);
   --rax-elements-editor-selection-inactiveBackgroundOpacity: 0.3;
-  --rax-elements-editor-activeLineBackgroundColor: rgb(50 53 63 / 50%);
+  --rax-elements-editor-activeLineBackgroundColor: rgba(255, 255, 255, 0.03);
   --rax-elements-editor-foldGutter-textColorHover: var(--rax-elements-textPrimary);
   --rax-elements-editor-matchingBracketBackgroundColor: rgba(66, 180, 255, 0.3);
-  --rax-elements-editor-search-button-backgroundColor: theme('colors.gray.800');
-  --rax-elements-editor-search-button-backgroundColorHover: theme('colors.alpha.white.10');
+  --rax-elements-editor-search-button-backgroundColor: #1f2020;
+  --rax-elements-editor-search-button-backgroundColorHover: rgba(255, 255, 255, 0.1);
 }

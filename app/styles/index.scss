@@ -6,12 +6,54 @@
 @use 'components/code.scss';
 @use 'components/editor.scss';
 @use 'components/toast.scss';
+@use 'components/file-tree.scss';
+@use 'components/animated-menu.scss';
+@use 'components/component-detail-dialog.scss';
+@use 'components/ai-progress.scss';
+@use 'components/templates.scss';
+@use 'components/thinking-artifact.scss';
+@use 'components/message-group.scss';
+@use 'components/onboarding.scss';
+
+/* XTerm.js styles - required for terminal functionality */
+@import '@xterm/xterm/css/xterm.css';
 
 html,
 body {
   height: 100%;
   width: 100%;
   background-color: var(--rax-elements-bg-depth-1);
+  font-family: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+// Performance optimizations for smooth scrolling
+* {
+  // Enable GPU acceleration for transforms
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// Optimize scroll containers
+.overflow-y-auto,
+.overflow-auto {
+  // Enable hardware acceleration
+  transform: translateZ(0);
+  -webkit-overflow-scrolling: touch;
+
+  // Optimize scroll performance
+  will-change: scroll-position;
+
+  // Reduce paint on scroll
+  contain: layout style paint;
+}
+
+// Optimize images for performance
+img {
+  // Prevent layout shifts
+  content-visibility: auto;
+
+  // Enable GPU acceleration
+  transform: translateZ(0);
 }
 
 :root {

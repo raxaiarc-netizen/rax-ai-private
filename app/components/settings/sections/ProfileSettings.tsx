@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { classNames } from '~/utils/classNames';
 import { toast } from 'react-toastify';
+import { getSupabaseBrowserClient } from '~/lib/supabase/client';
+import { ProfileService, type UserProfile } from '~/lib/db/ProfileService';
+import { validateUsername } from '~/utils/usernameGenerator';
 
 interface User {
   id: string;
@@ -13,67 +16,108 @@ interface ProfileSettingsProps {
   user: User;
 }
 
-interface ProfileData {
-  username: string;
-  name: string;
-  description: string;
-  location: string;
-  link: string;
-  hideProfilePicture: boolean;
-  generationSound: string;
-}
-
-const soundOptions = [
-  { value: 'none', label: 'None' },
-  { value: 'chime', label: 'Chime' },
-  { value: 'bell', label: 'Bell' },
-  { value: 'notification', label: 'Notification' },
-  { value: 'success', label: 'Success' },
-];
-
 export function ProfileSettings({ user }: ProfileSettingsProps) {
-  const [profile, setProfile] = useState<ProfileData>(() => {
-    const saved = localStorage.getItem('user_profile_settings');
-    return saved
-      ? JSON.parse(saved)
-      : {
-          username: user.name || '',
-          name: user.name || '',
-          description: '',
-          location: '',
-          link: '',
-          hideProfilePicture: false,
-          generationSound: 'chime',
-        };
-  });
-
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [bio, setBio] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [github, setGithub] = useState('');
+  const [twitter, setTwitter] = useState('');
+  const [website, setWebsite] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+
+  const supabase = getSupabaseBrowserClient();
+  const profileService = new ProfileService(supabase);
 
   useEffect(() => {
-    localStorage.setItem('user_profile_settings', JSON.stringify(profile));
-  }, [profile]);
+    loadProfile();
+  }, []);
 
-  const handleChange = (field: keyof ProfileData, value: string | boolean) => {
-    setProfile((prev) => ({ ...prev, [field]: value }));
+  const loadProfile = async () => {
+    try {
+      setLoading(true);
+      const profileData = await profileService.getCurrentUserProfile();
+      if (profileData) {
+        setProfile(profileData);
+        setUsername(profileData.username);
+        setDisplayName(profileData.display_name || '');
+        setBio(profileData.bio || '');
+        setIsPublic(profileData.is_public);
+        setGithub(profileData.social_links?.github || '');
+        setTwitter(profileData.social_links?.twitter || '');
+        setWebsite(profileData.social_links?.website || '');
+      }
+    } catch (error) {
+      console.error('Failed to load profile:', error);
+      toast.error('Failed to load profile');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleUsernameChange = async (newUsername: string) => {
+    setUsername(newUsername);
+    
+    // Validate format
+    const validation = validateUsername(newUsername);
+    if (!validation.valid) {
+      setUsernameError(validation.error || null);
+      return;
+    }
+
+    // Check if username is same as current
+    if (newUsername === profile?.username) {
+      setUsernameError(null);
+      return;
+    }
+
+    // Check availability
+    const available = await profileService.isUsernameAvailable(newUsername, user.id);
+    if (!available) {
+      setUsernameError('Username is already taken');
+    } else {
+      setUsernameError(null);
+    }
+  };
+
+  const handleUpdateProfile = async () => {
+    if (!profile) return;
 
     try {
-      setIsUploading(true);
-      // Simulate upload - in real app, upload to server
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        toast.success('Profile picture updated');
-        setIsUploading(false);
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      toast.error('Failed to upload profile picture');
-      setIsUploading(false);
+      setSaving(true);
+
+      // Update profile info
+      await profileService.updateProfile(user.id, {
+        display_name: displayName || null,
+        bio: bio || null,
+        is_public: isPublic,
+        social_links: {
+          github: github || undefined,
+          twitter: twitter || undefined,
+          website: website || undefined,
+        },
+      });
+
+      // Update username if changed
+      if (username !== profile.username && !usernameError) {
+        const result = await profileService.updateUsername(user.id, username);
+        if (!result.success) {
+          toast.error(result.error || 'Failed to update username');
+          return;
+        }
+      }
+
+      toast.success('Profile updated successfully');
+      await loadProfile(); // Reload to get fresh data
+    } catch (error: any) {
+      console.error('Failed to update profile:', error);
+      toast.error(error.message || 'Failed to update profile');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -87,7 +131,28 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
     }
   };
 
-  const initials = user.name ? user.name[0].toUpperCase() : user.email[0].toUpperCase();
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <span className="i-ph:spinner-gap w-8 h-8 text-gray-400 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-400">Failed to load profile</p>
+      </div>
+    );
+  }
+
+  const initials = (profile.display_name || profile.username)
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
 
   return (
     <div className="space-y-8 max-w-2xl pb-8">
@@ -99,48 +164,42 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
           account.
         </p>
         <div className="flex items-center gap-4">
-          <div className="relative group">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-xl font-semibold text-white">
-              {user.avatar_url ? (
-                <img src={user.avatar_url} alt="Avatar" className="w-full h-full rounded-full object-cover" />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
-            <label className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/60 rounded-full cursor-pointer transition-all">
-              <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
-              {isUploading ? (
-                <span className="i-ph:spinner-gap w-6 h-6 text-white animate-spin" />
-              ) : (
-                <span className="i-ph:camera w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-              )}
-            </label>
+          <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 p-0.5">
+            {profile.avatar_url ? (
+              <img src={profile.avatar_url} alt="Avatar" className="w-full h-full rounded-lg object-cover" />
+            ) : (
+              <div className="w-full h-full rounded-lg bg-gray-800 flex items-center justify-center text-xl font-semibold text-white">
+                {initials}
+              </div>
+            )}
           </div>
-          <button
-            onClick={() => document.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
-            className="px-4 py-2 text-sm font-medium text-gray-300 bg-[#0f0f0f] border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
-          >
-            Change Avatar
-          </button>
         </div>
       </div>
 
       {/* Username */}
       <div>
         <label className="block text-sm font-medium text-gray-300 mb-2">Username</label>
+        <p className="text-sm text-gray-400 mb-2">
+          Your profile will be available at: /profile/{username}
+        </p>
         <input
           type="text"
-          value={profile.username}
-          onChange={(e) => handleChange('username', e.target.value)}
+          value={username}
+          onChange={(e) => handleUsernameChange(e.target.value)}
           className={classNames(
             'w-full px-4 py-2.5 rounded-lg',
-            'bg-[#0f0f0f] border border-gray-700',
+            'bg-[#0f0f0f] border',
+            usernameError ? 'border-red-500' : 'border-gray-700',
             'text-white text-sm',
-            'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
+            'focus:outline-none focus:ring-2',
+            usernameError ? 'focus:ring-red-500/50' : 'focus:ring-blue-500/50',
             'transition-all',
           )}
-          placeholder="Enter your username"
+          placeholder="your_username"
         />
+        {usernameError && (
+          <p className="text-sm text-red-400 mt-2">{usernameError}</p>
+        )}
       </div>
 
       {/* Email (Read-only) */}
@@ -158,14 +217,14 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
         </div>
       </div>
 
-      {/* Name */}
+      {/* Display Name */}
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Name</label>
+        <label className="block text-sm font-medium text-gray-300 mb-2">Display Name</label>
         <p className="text-sm text-gray-400 mb-2">Your full name, as visible to others.</p>
         <input
           type="text"
-          value={profile.name}
-          onChange={(e) => handleChange('name', e.target.value)}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
           className={classNames(
             'w-full px-4 py-2.5 rounded-lg',
             'bg-[#0f0f0f] border border-gray-700',
@@ -173,18 +232,19 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
             'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
             'transition-all',
           )}
-          placeholder="Enter your full name"
+          placeholder="Your display name"
         />
       </div>
 
-      {/* Description */}
+      {/* Bio */}
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Description</label>
+        <label className="block text-sm font-medium text-gray-300 mb-2">Bio</label>
         <p className="text-sm text-gray-400 mb-2">A short description of yourself or your work.</p>
         <textarea
-          value={profile.description}
-          onChange={(e) => handleChange('description', e.target.value)}
-          rows={4}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          rows={3}
+          maxLength={500}
           className={classNames(
             'w-full px-4 py-2.5 rounded-lg',
             'bg-[#0f0f0f] border border-gray-700',
@@ -194,105 +254,111 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
           )}
           placeholder="Tell us about yourself"
         />
+        <p className="text-sm text-gray-500 mt-1">{bio.length} / 500 characters</p>
       </div>
 
-      {/* Location */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Location</label>
-        <p className="text-sm text-gray-400 mb-2">Where you're based.</p>
-        <input
-          type="text"
-          value={profile.location}
-          onChange={(e) => handleChange('location', e.target.value)}
-          className={classNames(
-            'w-full px-4 py-2.5 rounded-lg',
-            'bg-[#0f0f0f] border border-gray-700',
-            'text-white text-sm',
-            'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
-            'transition-all',
-          )}
-          placeholder="e.g., San Francisco, CA"
-        />
-      </div>
-
-      {/* Link */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Link</label>
-        <p className="text-sm text-gray-400 mb-2">Add a link to your personal website or portfolio.</p>
-        <input
-          type="url"
-          value={profile.link}
-          onChange={(e) => handleChange('link', e.target.value)}
-          className={classNames(
-            'w-full px-4 py-2.5 rounded-lg',
-            'bg-[#0f0f0f] border border-gray-700',
-            'text-white text-sm',
-            'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
-            'transition-all',
-          )}
-          placeholder="https://"
-        />
-      </div>
-
-      {/* Hide Profile Picture */}
-      <div className="flex items-center gap-3">
-        <input
-          type="checkbox"
-          id="hideProfile"
-          checked={profile.hideProfilePicture}
-          onChange={(e) => handleChange('hideProfilePicture', e.target.checked)}
-          className="w-4 h-4 rounded bg-[#0f0f0f] border-gray-700 text-blue-500 focus:ring-2 focus:ring-blue-500/50"
-        />
-        <label htmlFor="hideProfile" className="text-sm text-gray-300">
-          Hide Profile Picture
-        </label>
-      </div>
-
-      {/* Generation Complete Sound */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Generation complete sound</label>
-        <p className="text-sm text-gray-400 mb-2">Plays a satisfying sound notification when a generation is finished.</p>
-        <select
-          value={profile.generationSound}
-          onChange={(e) => handleChange('generationSound', e.target.value)}
-          className={classNames(
-            'w-full px-4 py-2.5 rounded-lg',
-            'bg-[#0f0f0f] border border-gray-700',
-            'text-white text-sm',
-            'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
-            'transition-all',
-          )}
-        >
-          {soundOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Linked Sign-in Providers */}
-      <div className="border-t border-gray-800 pt-8">
-        <h3 className="text-sm font-medium text-gray-300 mb-2">Linked sign-in providers</h3>
-        <p className="text-sm text-gray-400 mb-4">Manage authentication providers linked to your account.</p>
-        <div className="bg-[#0f0f0f] border border-gray-700 rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
-                <span className="i-ph:google-logo w-5 h-5 text-gray-900" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-white">Google</span>
-                  <span className="px-2 py-0.5 text-xs font-medium bg-blue-500/20 text-blue-400 rounded-full">
-                    Primary
-                  </span>
-                </div>
-                <span className="text-sm text-gray-400">{user.email}</span>
-              </div>
-            </div>
+      {/* Privacy */}
+      <div className="border-t border-gray-800 pt-6">
+        <h3 className="text-sm font-medium text-gray-300 mb-3">Privacy</h3>
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="isPublic"
+            checked={isPublic}
+            onChange={(e) => setIsPublic(e.target.checked)}
+            className="mt-1 w-4 h-4 rounded bg-[#0f0f0f] border-gray-700 text-blue-500 focus:ring-2 focus:ring-blue-500/50"
+          />
+          <div>
+            <label htmlFor="isPublic" className="block text-sm font-medium text-gray-300 cursor-pointer">
+              Public Profile
+            </label>
+            <p className="text-sm text-gray-400 mt-1">
+              When enabled, anyone can view your profile, projects, and components. When disabled, only your profile
+              picture, username, and bio are visible.
+            </p>
           </div>
         </div>
+      </div>
+
+      {/* Social Links */}
+      <div className="border-t border-gray-800 pt-6">
+        <h3 className="text-sm font-medium text-gray-300 mb-4">Social Links</h3>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">GitHub</label>
+            <input
+              type="url"
+              value={github}
+              onChange={(e) => setGithub(e.target.value)}
+              className={classNames(
+                'w-full px-4 py-2.5 rounded-lg',
+                'bg-[#0f0f0f] border border-gray-700',
+                'text-white text-sm',
+                'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
+                'transition-all',
+              )}
+              placeholder="https://github.com/username"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Twitter / X</label>
+            <input
+              type="url"
+              value={twitter}
+              onChange={(e) => setTwitter(e.target.value)}
+              className={classNames(
+                'w-full px-4 py-2.5 rounded-lg',
+                'bg-[#0f0f0f] border border-gray-700',
+                'text-white text-sm',
+                'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
+                'transition-all',
+              )}
+              placeholder="https://twitter.com/username"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Website</label>
+            <input
+              type="url"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              className={classNames(
+                'w-full px-4 py-2.5 rounded-lg',
+                'bg-[#0f0f0f] border border-gray-700',
+                'text-white text-sm',
+                'focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500',
+                'transition-all',
+              )}
+              placeholder="https://yourwebsite.com"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex gap-3 border-t border-gray-800 pt-6">
+        <button
+          onClick={handleUpdateProfile}
+          disabled={saving || !!usernameError}
+          className={classNames(
+            'px-6 py-2.5 text-sm font-medium rounded-lg transition-all',
+            saving || usernameError
+              ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+              : 'bg-blue-600 text-white hover:bg-blue-700',
+          )}
+        >
+          {saving ? 'Saving...' : 'Save Changes'}
+        </button>
+        <a
+          href={`/profile/${username}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-6 py-2.5 text-sm font-medium text-gray-300 bg-[#0f0f0f] border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors"
+        >
+          View Profile
+        </a>
       </div>
 
       {/* Delete Account */}

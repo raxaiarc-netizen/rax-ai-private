@@ -14,7 +14,7 @@ export type TabType =
   | 'github'
   | 'gitlab'
   | 'netlify'
-  | 'vercel'
+  | 'railway'
   | 'supabase'
   | 'event-logs'
   | 'mcp';
@@ -26,7 +26,7 @@ export interface UserProfile {
   name: string;
   email: string;
   avatar?: string;
-  theme: 'light' | 'dark' | 'system';
+  theme: 'dark';
   notifications: boolean;
   password?: string;
   bio?: string;
@@ -77,7 +77,7 @@ export const TAB_LABELS: Record<TabType, string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
   netlify: 'Netlify',
-  vercel: 'Vercel',
+  railway: 'Railway',
   supabase: 'Supabase',
   'event-logs': 'Event Logs',
   mcp: 'MCP Servers',
@@ -107,7 +107,7 @@ export interface Profile {
   avatar?: string;
   preferences?: {
     notifications?: boolean;
-    theme?: 'light' | 'dark' | 'system';
+    theme?: 'dark';
     language?: string;
     timezone?: string;
   };

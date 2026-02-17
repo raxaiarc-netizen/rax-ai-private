@@ -1,6 +1,7 @@
 import type { Change } from 'diff';
+import type { WatcherAction as WatcherActionType } from './watcher';
 
-export type ActionType = 'file' | 'shell' | 'supabase';
+export type ActionType = 'file' | 'shell' | 'supabase' | 'watcher';
 
 export interface BaseAction {
   content: string;
@@ -30,7 +31,10 @@ export interface SupabaseAction extends BaseAction {
   projectId?: string;
 }
 
-export type RaxAction = FileAction | ShellAction | StartAction | BuildAction | SupabaseAction;
+// Re-export WatcherAction from watcher types
+export type WatcherAction = WatcherActionType;
+
+export type RaxAction = FileAction | ShellAction | StartAction | BuildAction | SupabaseAction | WatcherAction;
 
 export type RaxActionData = RaxAction | BaseAction;
 
@@ -69,6 +73,16 @@ export interface LlmErrorAlertType {
   content?: string;
   provider?: string;
   errorType?: 'authentication' | 'rate_limit' | 'quota' | 'network' | 'unknown';
+}
+
+export interface WatcherAlert {
+  type: 'info' | 'success' | 'error' | 'warning';
+  title: string;
+  description: string;
+  content?: string;
+  terminalOutput?: string;
+  canRetry?: boolean;
+  source: 'watcher';
 }
 
 export interface FileHistory {

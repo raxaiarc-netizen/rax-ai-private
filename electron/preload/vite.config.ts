@@ -1,31 +1,43 @@
-import { resolve } from 'path';
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 export default defineConfig({
   build: {
+    outDir: resolve(__dirname, '../../build/electron/preload'),
+    emptyOutDir: true,
     lib: {
-      entry: resolve('electron/preload/index.ts'),
+      entry: resolve(__dirname, 'index.ts'),
       formats: ['cjs'],
+      fileName: () => 'index.cjs',
     },
     rollupOptions: {
-      external: ['electron'],
-      output: {
-        dir: 'build/electron',
-
-        /*
-         * preload must be cjs format.
-         * if mjs, it will be error:
-         *   - Unable to load preload script.
-         *   - SyntaxError: Cannot use import statement outside a module.
-         */
-        entryFileNames: 'preload/[name].cjs',
-        format: 'cjs',
-      },
+      external: [
+        'electron',
+      ],
     },
+    target: 'node20',
     minify: false,
-    emptyOutDir: false,
+    sourcemap: true,
   },
-  esbuild: {
-    platform: 'node',
+  server: {
+    watch: {
+      // Prevent infinite rebuild loop
+      ignored: [
+        '**/build/**',
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/.git/**',
+        '**/rax-projects/**',
+        '**/*.lock*',
+        '**/yarn.lock',
+        '**/package-lock.json',
+        '**/pnpm-lock.yaml',
+        '**/bun.lockb',
+      ],
+    },
   },
 });

@@ -11,10 +11,10 @@ const GitLabIcon = () => (
   </svg>
 );
 
-// Vercel icon component
-const VercelIcon = () => (
+// Railway icon component
+const RailwayIcon = () => (
   <svg viewBox="0 0 24 24" className="w-4 h-4">
-    <path fill="currentColor" d="M12 2L2 19.777h20L12 2z" />
+    <path fill="currentColor" d="M13 3v7h8l-10 11V14H3l10-11z" />
   </svg>
 );
 
@@ -49,7 +49,7 @@ export const TAB_ICONS: Record<TabType, React.ComponentType<{ className?: string
   github: Github,
   gitlab: () => <GitLabIcon />,
   netlify: () => <NetlifyIcon />,
-  vercel: () => <VercelIcon />,
+  railway: () => <RailwayIcon />,
   supabase: () => <SupabaseIcon />,
   'event-logs': List,
   mcp: Wrench,
@@ -66,7 +66,7 @@ export const TAB_LABELS: Record<TabType, string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
   netlify: 'Netlify',
-  vercel: 'Vercel',
+  railway: 'Railway',
   supabase: 'Supabase',
   'event-logs': 'Event Logs',
   mcp: 'MCP Servers',
@@ -83,7 +83,7 @@ export const TAB_DESCRIPTIONS: Record<TabType, string> = {
   github: 'Connect and manage GitHub integration',
   gitlab: 'Connect and manage GitLab integration',
   netlify: 'Configure Netlify deployment settings',
-  vercel: 'Manage Vercel projects and deployments',
+  railway: 'Manage Railway projects and deployments',
   supabase: 'Setup Supabase database connection',
   'event-logs': 'View system events and logs',
   mcp: 'Configure MCP (Model Context Protocol) servers',
@@ -98,7 +98,7 @@ export const DEFAULT_TAB_CONFIG = [
   { id: 'github', visible: true, window: 'user' as const, order: 4 },
   { id: 'gitlab', visible: true, window: 'user' as const, order: 5 },
   { id: 'netlify', visible: true, window: 'user' as const, order: 6 },
-  { id: 'vercel', visible: true, window: 'user' as const, order: 7 },
+  { id: 'railway', visible: true, window: 'user' as const, order: 7 },
   { id: 'supabase', visible: true, window: 'user' as const, order: 8 },
   { id: 'notifications', visible: true, window: 'user' as const, order: 9 },
   { id: 'event-logs', visible: true, window: 'user' as const, order: 10 },

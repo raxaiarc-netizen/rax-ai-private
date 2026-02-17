@@ -1,64 +1,103 @@
 appId: com.rax.ai
-productName: Rax Local
+productName: Rax
+copyright: Copyright © 2024 Rax.AI
+electronVersion: 33.2.0
+
 directories:
-  buildResources: build
-  output: dist
+  output: dist-electron
+  buildResources: build-resources
+  app: .
+
 files:
-  - build/**/*
-  - package.json
+  - "build/electron/main/**/*"
+  - "build/electron/preload/**/*"
+  - "build/server/**/*"
+  - "build/client/**/*"
+  - ".env.local"
+  - ".env"
   - node_modules/**/*
-  - icons/**
-  - electron-update.yml
-extraMetadata:
-  main: build/electron/main/index.mjs
-asarUnpack:
-  - resources/**
-  - build/client/**/*
-  - build/server/**/*
-  - electron-update.yml
+  - package.json
+  - "!**/*.ts"
+  - "!**/*.map"
+  - "!**/.DS_Store"
+  - "!**/node_modules/.cache"
+  - "!**/node_modules/.package-lock.json"
+  - "!**/__tests__/**"
+  - "!**/*.test.*"
+  - "!**/*.spec.*"
 
+# macOS configuration
 mac:
-  icon: assets/icons/icon.icns
+  category: public.app-category.developer-tools
   target:
-    - dmg
-  identity: null
-  category: "public.app-category.developer-tools"
-  type: "distribution"
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  icon: build-resources/icon.icns
   hardenedRuntime: true
-  entitlements: "assets/entitlements.mac.plist"
-  entitlementsInherit: "assets/entitlements.mac.plist"
   gatekeeperAssess: false
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.plist
 
+# Notarization — runs after code signing
+afterSign: scripts/notarize.cjs
+
+dmg:
+  title: "${productName} ${version}"
+  icon: build-resources/icon.icns
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 144
+      y: 180
+      type: file
+    - x: 396
+      y: 180
+      type: link
+      path: /Applications
+
+# Windows configuration
 win:
-  icon: assets/icons/icon.ico
   target:
-    - nsis
-  artifactName: ${name}-${version}-${os}-${arch}.${ext}
-
-linux:
-  icon: assets/icons/icon.png
-  target:
-    - AppImage
-    - deb
-  artifactName: ${name}-${version}-${os}-${arch}.${ext}
-  category: Development
+    - target: nsis
+      arch:
+        - x64
+  icon: build-resources/icon.ico
 
 nsis:
   oneClick: false
+  perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: ${productName}
-  artifactName: ${name}-${version}-${os}-${arch}-setup.${ext}
 
-npmRebuild: false
+# Linux configuration
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  category: Development
+  icon: build-resources/icon.png
+  executableName: rax
+  description: "AI-powered web development platform"
+  maintainer: "Rax.AI Team <maintainers@rax.ai>"
 
+# Auto-update: publish releases to GitHub
 publish:
-  provider: github
-  owner: Derek-X-Wang
-  repo: rax.local
-  private: true
-  releaseType: release
+  - provider: github
+    owner: raxaiarc-netizen
+    repo: rax-ai-private
+    private: false
 
-electronDownload:
-  mirror: https://npmmirror.com/mirrors/electron/
+# Compression
+compression: maximum

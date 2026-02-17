@@ -1,22 +1,13 @@
 #:schema node_modules/wrangler/config-schema.json
-name = "bolt"
+name = "rax"
 compatibility_flags = ["nodejs_compat"]
 compatibility_date = "2025-03-28"
 pages_build_output_dir = "./build/client"
 send_metrics = false
 
-# D1 Database for Authentication and User Data
-[[d1_databases]]
-binding = "DB"
-database_name = "rax-auth"
-database_id = "af7b19a5-d4f1-4c6e-9130-6ea0122ce96a"
-migrations_dir = "db/migrations"
-
-# KV Namespace for Auth Tokens and Rate Limiting
-[[kv_namespaces]]
-binding = "AUTH_KV"
-id = "8e21693091bb41d7b303b6e3144f9b80"
-preview_id = "516ad9c7673344d78391d26ec12b9734"
+# Note: Resource limits are controlled by your Cloudflare Workers plan
+# Free: 10ms CPU time | Paid: 30 seconds CPU time
+# Upgrade at: https://dash.cloudflare.com/
 
 # Deployment System KV Namespaces
 [[kv_namespaces]]
@@ -29,20 +20,66 @@ binding = "BUILD_CACHE"
 id = "a0cd0195e7774b29971c017a56676bcf"
 preview_id = "f06592770b684ceeae009af400d5b751"
 
-# Deployment System R2 Bucket
-[[r2_buckets]]
-binding = "DEPLOYMENT_R2"
-bucket_name = "deployments"
-preview_bucket_name = "deployments-preview"
+# User App Deployment KV Namespaces
+# Created successfully with wrangler CLI
 
-# R2 Bucket for User Files and Chat Attachments
-[[r2_buckets]]
-binding = "USER_FILES_R2"
-bucket_name = "rax-user-files"
-preview_bucket_name = "rax-user-files-preview"
+[[kv_namespaces]]
+binding = "USER_APP_REGISTRY"
+id = "4f0458c836554e80a0acf86deadf44b7"
+preview_id = "ed17795391cb4cf5bc3863544e1f36d7"
 
-# R2 Bucket for Project Files (Apps created by users)
-[[r2_buckets]]
-binding = "PROJECT_FILES"
-bucket_name = "rax-projects"
-preview_bucket_name = "rax-projects-preview"
+[[kv_namespaces]]
+binding = "USER_APP_HANDLERS"
+id = "f04b4bfeaeae4f6f921146b9504fe91c"
+preview_id = "2ce7be6ca87c47b29cb773b33b9ee4cc"
+
+[[kv_namespaces]]
+binding = "USER_APP_ENV_VARS"
+id = "954839d709b54e78a8889cb3f511b069"
+preview_id = "89bc175d61394e8e8b5aac6567732b6f"
+
+# R2 buckets removed - using AWS S3 instead
+
+# Environment Variables for Production
+# SECURITY NOTE: Sensitive credentials (API keys, secrets, tokens) should be added as
+# ENCRYPTED SECRETS in Cloudflare Dashboard, not as plaintext here in wrangler.toml
+#
+# To add secrets securely:
+# 1. Go to Cloudflare Dashboard > Workers & Pages > rax > Settings
+# 2. Scroll to "Environment Variables"
+# 3. Click "Add variable" and select "Encrypt" checkbox for sensitive values
+# 4. Add each secret with type "Secret" (not "Plaintext")
+#
+# Required Secrets to add in Cloudflare Dashboard:
+# - ANTHROPIC_API_KEY (Secret)
+# - AWS_SECRET_ACCESS_KEY (Secret)
+# - SUPABASE_ANON_KEY (Secret)
+# - SUPABASE_SERVICE_ROLE_KEY (Secret)
+# - WHOP_API_KEY (Secret)
+# - WHOP_WEBHOOK_SECRET (Secret)
+# - RAILWAY_API_TOKEN (Secret)
+# - CLOUDFLARE_API_TOKEN (Secret) - For Cloudflare Pages API deployment
+# - CLOUDFLARE_ACCOUNT_ID (Secret) - Your Cloudflare account ID
+
+[vars]
+# Non-sensitive configuration values (safe to keep in plaintext)
+# AWS S3 Configuration
+AWS_ACCESS_KEY_ID = "AKIAV44FTSNVHKDIRW47"
+AWS_REGION = "ap-south-1"
+S3_USER_FILES_BUCKET = "rax-user-files-chirag"
+S3_PROJECT_FILES_BUCKET = "rax-project-files-chirag"
+
+# Supabase Configuration
+SUPABASE_URL = "https://xxfnfxftzzhxuwnlekot.supabase.co"
+
+# Whop Configuration
+WHOP_PLAN_ID = "plan_1o9l1cHtuTmCH"
+
+# Cloudflare Deployment Configuration
+CLOUDFLARE_PAGES_PROJECT_NAME = "rax-user-apps"
+USER_APPS_DOMAIN = "rax-ai.com"
+
+# Note: Sensitive secrets and encrypted variables are managed in Cloudflare Pages dashboard
+# GITHUB_TOKEN should be added as a Secret in Cloudflare Dashboard for production
+# For local development, it's already configured in .dev.vars
+

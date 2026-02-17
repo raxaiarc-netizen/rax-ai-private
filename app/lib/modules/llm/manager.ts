@@ -57,7 +57,7 @@ export class LLMManager {
       return;
     }
 
-    logger.info('Registering Provider: ', provider.name);
+    logger.debug('Registering Provider: ', provider.name);
     this._providers.set(provider.name, provider);
     this._modelList = [...this._modelList, ...provider.staticModels];
   }

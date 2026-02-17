@@ -1,46 +1,83 @@
 /**
- * API endpoint to list all chats for the authenticated user
+ * List user chats
  */
 import { type LoaderFunctionArgs, json } from '@remix-run/cloudflare';
+import { createSupabaseServerClient } from '~/lib/supabase/client.server';
+import { requireAuth } from '~/lib/supabase/auth';
 import { ChatService } from '~/lib/db/ChatService';
-import { getSessionFromRequest } from '~/lib/auth/session.server';
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
   try {
     const env = context.cloudflare.env as any;
-    const db = env.DB;
+    const { supabase, headers } = createSupabaseServerClient(request, env);
 
-    if (!db) {
-      return json({ error: 'Database not configured' }, { status: 500 });
-    }
+    const { user } = await requireAuth(supabase);
 
-    // Get current session
-    const sessionData = await getSessionFromRequest(request, db, env.JWT_SECRET);
-
-    if (!sessionData) {
-      return json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const { user } = sessionData;
-    const chatService = new ChatService(db);
-
-    // Get pagination params from URL
     const url = new URL(request.url);
-    const limit = parseInt(url.searchParams.get('limit') || '100', 10);
-    const offset = parseInt(url.searchParams.get('offset') || '0', 10);
+    const limit = parseInt(url.searchParams.get('limit') || '100');
+    const offset = parseInt(url.searchParams.get('offset') || '0');
 
-    const chats = await chatService.getUserChats(user.id, limit, offset);
-    const totalCount = await chatService.getChatCount(user.id);
+    const chatService = new ChatService(supabase);
+    const { chats, totalCount } = await chatService.listChats(user.id, limit, offset);
 
-    return json({
-      chats,
-      totalCount,
-      limit,
-      offset,
-    });
+    // Batch fetch deployment information (faster than individual fetches)
+    const kv = env.DEPLOYMENT_KV;
+    let chatsWithDeployment = chats;
+    
+    if (kv && chats.length > 0) {
+      try {
+        // Batch fetch all deployment URLs at once
+        const deploymentKeys = chats.map(chat => `deployment:${chat.id}`);
+        const deploymentPromises = deploymentKeys.map(key => 
+          kv.get(key, 'json').catch(() => null)
+        );
+        const deployments = await Promise.all(deploymentPromises);
+        
+        // Map deployments to chats
+        chatsWithDeployment = chats.map((chat, index) => {
+          const deployment: any = deployments[index];
+          return {
+            ...chat,
+            deployment_url: deployment?.url || null,
+          };
+        });
+      } catch (error) {
+        console.error('Failed to batch fetch deployments:', error);
+        // Fallback: return chats without deployment info
+        chatsWithDeployment = chats.map(chat => ({
+          ...chat,
+          deployment_url: null,
+        }));
+      }
+    } else {
+      chatsWithDeployment = chats.map(chat => ({
+        ...chat,
+        deployment_url: null,
+      }));
+    }
+
+    return json(
+      {
+        chats: chatsWithDeployment,
+        totalCount,
+      },
+      { 
+        headers: {
+          ...Object.fromEntries(headers),
+          // Add cache control for better performance
+          'Cache-Control': 'private, max-age=10, stale-while-revalidate=30',
+        }
+      },
+    );
   } catch (error: any) {
     console.error('List chats error:', error);
-    return json({ error: error.message || 'Failed to list chats' }, { status: 500 });
+    return json(
+      {
+        chats: [],
+        totalCount: 0,
+        error: error.message || 'Failed to list chats',
+      },
+      { status: 500 },
+    );
   }
 }
-

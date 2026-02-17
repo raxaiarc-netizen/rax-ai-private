@@ -173,6 +173,10 @@ export default defineConfig({
     ['b', {}],
   ],
   theme: {
+    fontFamily: {
+      sans: ['Poppins', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+      mono: ['Menlo', 'Monaco', 'Consolas', 'Courier New', 'monospace'],
+    },
     colors: {
       ...COLOR_PRIMITIVES,
       rax: {
@@ -292,10 +296,7 @@ export default defineConfig({
   transformers: [transformerDirectives()],
   presets: [
     presetUno({
-      dark: {
-        light: '[data-theme="light"]',
-        dark: '[data-theme="dark"]',
-      },
+      dark: 'class',
     }),
     presetIcons({
       warn: true,

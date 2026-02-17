@@ -177,7 +177,7 @@ export class DevServerManager {
 
       if (!currentState.dependenciesInstalled && currentState.packageManager) {
         logger.info('Installing dependencies...');
-        const installCmd = currentState.packageManager === 'pnpm' ? 'pnpm install' : 'npm install';
+        const installCmd = 'pnpm install';
         
         if (this.#raxShell.terminal) {
           this.#raxShell.terminal.input(installCmd + '\n');

@@ -315,7 +315,7 @@ Examples:
   }
   ...
 }</raxAction>
-        <raxAction type="shell">npm install --save-dev vite</raxAction>
+        <raxAction type="shell">npm install -D vite</raxAction>
         <raxAction type="file" filePath="index.html">...</raxAction>
         <raxAction type="start">npm run dev</raxAction>
       </raxArtifact>

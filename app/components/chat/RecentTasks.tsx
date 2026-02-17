@@ -1,96 +1,250 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from '@remix-run/react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { type ChatHistoryItem } from '~/lib/persistence';
 import { ChatAPI, type ChatListItem } from '~/lib/api/chatApi';
-import { useAuth } from '~/lib/hooks/useAuth.tsx';
+import { useAuth } from '~/lib/hooks/useAuth';
 
-// Helper function to format relative time
-function getRelativeTime(timestamp: string): string {
-  const now = Date.now();
-  const then = Date.parse(timestamp);
-  const diffMs = now - then;
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+// Helper function to format date and time
+function formatDateTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  
+  // Format: "Dec 28, 2025, 3:45 PM"
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
 
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 30) return `${diffDays} days ago`;
-  if (diffDays < 365) {
-    const months = Math.floor(diffDays / 30);
-    return `${months} ${months === 1 ? 'month' : 'months'} ago`;
+// Helper function to truncate last message
+function truncateMessage(message: string | null | undefined, wordLimit: number = 6): string {
+  if (!message) return '';
+  
+  // Remove metadata like [Model: ...] [Provider: ...] or --- IMPORTANT...
+  let cleanedMessage = message
+    .replace(/\[Model:.*?\]/g, '')  // Remove [Model: ...]
+    .replace(/\[Provider:.*?\]/g, '')  // Remove [Provider: ...]
+    .replace(/---\s*IMPORTANT.*$/i, '')  // Remove --- IMPORTANT...
+    .trim();
+  
+  if (!cleanedMessage) return '';
+  
+  const words = cleanedMessage.trim().split(/\s+/);
+  let result = words.length <= wordLimit 
+    ? cleanedMessage 
+    : words.slice(0, wordLimit).join(' ') + '...';
+  
+  // Capitalize first letter
+  if (result.length > 0) {
+    result = result.charAt(0).toUpperCase() + result.slice(1);
   }
-  const years = Math.floor(diffDays / 365);
-  return `${years} ${years === 1 ? 'year' : 'years'} ago`;
+  
+  return result;
 }
 
 export const RecentTasks: React.FC = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'tasks' | 'deployed'>('tasks');
   const [currentPage, setCurrentPage] = useState(1);
   const [tasksPerPage, setTasksPerPage] = useState(10);
   const [tasks, setTasks] = useState<ChatHistoryItem[]>([]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [isLoadingFromServer, setIsLoadingFromServer] = useState(false);
+  const [isLoadingFromServer, setIsLoadingFromServer] = useState(true);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [serverOffset, setServerOffset] = useState(0); // Track how much we've loaded from server
+  const [hasMoreData, setHasMoreData] = useState(true); // Track if there's more data to load
 
-  // Load chats from cloud storage
-  const loadTasks = useCallback(async () => {
+  // Use refs to avoid stale closures in loadTasks
+  const tasksRef = useRef(tasks);
+  const serverOffsetRef = useRef(serverOffset);
+  const hasMoreDataRef = useRef(hasMoreData);
+
+  // Keep refs in sync with state
+  useEffect(() => {
+    tasksRef.current = tasks;
+    serverOffsetRef.current = serverOffset;
+    hasMoreDataRef.current = hasMoreData;
+  }, [tasks, serverOffset, hasMoreData]);
+
+  // Load chats from cloud storage with proper pagination
+  const loadTasks = useCallback(async (page: number = 1, perPage: number = 10, forceReload: boolean = false) => {
     // Try to load from server if authenticated
     if (ChatAPI.isAuthenticated()) {
       try {
         setIsLoadingFromServer(true);
-        console.log('Loading chats from server...');
-        const { chats } = await ChatAPI.listChats(100, 0);
+        console.log('Loading chats from server...', { page, perPage, activeTab });
         
-        // Convert server chat format to local format for compatibility
-        const convertedChats: ChatHistoryItem[] = chats.map((chat: ChatListItem) => ({
-          id: chat.id,
-          urlId: chat.id, // Use same ID for URL
-          description: chat.title || undefined,
-          messages: [], // We don't load full messages in list view
-          timestamp: new Date(chat.updated_at).toISOString(),
-          metadata: undefined,
-          _messageCount: chat.message_count, // Store count for display
-        }));
-        
-        console.log('Loaded chats from server:', convertedChats.length);
-        setTasks(convertedChats);
+        if (activeTab === 'deployed') {
+          // For deployed apps, load more data progressively until we have enough
+          if (forceReload) {
+            setTasks([]);
+            setServerOffset(0);
+            setHasMoreData(true);
+          }
+          
+          let allLoadedTasks: ChatHistoryItem[] = forceReload ? [] : tasksRef.current;
+          let currentOffset = forceReload ? 0 : serverOffsetRef.current;
+          const batchSize = 50; // Load in batches of 50
+          let currentHasMoreData = forceReload ? true : hasMoreDataRef.current;
+          
+          // Keep loading until we have enough deployed apps for the current page
+          const requiredDeployedCount = page * perPage;
+          let deployedCount = allLoadedTasks.filter(t => (t as any)._deploymentUrl).length;
+          
+          while (deployedCount < requiredDeployedCount && currentHasMoreData) {
+            const { chats, totalCount: total } = await ChatAPI.listChats(batchSize, currentOffset);
+            
+            if (chats.length === 0) {
+              currentHasMoreData = false;
+              setHasMoreData(false);
+              break;
+            }
+            
+            const convertedChats: ChatHistoryItem[] = chats.map((chat: ChatListItem) => ({
+              id: chat.id,
+              urlId: chat.id,
+              description: chat.title || undefined,
+              messages: [],
+              timestamp: new Date(chat.updated_at).toISOString(),
+              metadata: undefined,
+              _messageCount: chat.message_count,
+              _lastMessage: chat.last_message,
+              _deploymentUrl: chat.deployment_url,
+            }));
+            
+            // Avoid duplicates
+            const existingIds = new Set(allLoadedTasks.map(t => t.id));
+            const newTasks = convertedChats.filter(t => !existingIds.has(t.id));
+            allLoadedTasks = [...allLoadedTasks, ...newTasks];
+            
+            currentOffset += batchSize;
+            deployedCount = allLoadedTasks.filter(t => (t as any)._deploymentUrl).length;
+            setTotalCount(total);
+            
+            // If we loaded less than requested, no more data available
+            if (chats.length < batchSize) {
+              currentHasMoreData = false;
+              setHasMoreData(false);
+              break;
+            }
+          }
+          
+          setTasks(allLoadedTasks);
+          setServerOffset(currentOffset);
+          
+        } else {
+          // For regular tasks, use simple pagination
+          const offset = (page - 1) * perPage;
+          const { chats, totalCount: total } = await ChatAPI.listChats(perPage, offset);
+          
+          const convertedChats: ChatHistoryItem[] = chats.map((chat: ChatListItem) => ({
+            id: chat.id,
+            urlId: chat.id,
+            description: chat.title || undefined,
+            messages: [],
+            timestamp: new Date(chat.updated_at).toISOString(),
+            metadata: undefined,
+            _messageCount: chat.message_count,
+            _lastMessage: chat.last_message,
+            _deploymentUrl: chat.deployment_url,
+          }));
+          
+          setTasks(convertedChats);
+          setTotalCount(total);
+        }
       } catch (error: any) {
         console.error('Failed to load chats from server:', error);
         setTasks([]);
+        setTotalCount(0);
       } finally {
         setIsLoadingFromServer(false);
+        setIsLoadingMore(false);
       }
     } else {
       console.warn('Not authenticated - no chats to load');
       setTasks([]);
+      setTotalCount(0);
+      setIsLoadingFromServer(false);
     }
-  }, [user]);
+  }, [activeTab]);
 
+  // Initial load
   useEffect(() => {
-    loadTasks();
-    
-    // Poll for database updates every 30 seconds to catch new chats
-    const interval = setInterval(() => {
-      loadTasks();
-    }, 30000); // Changed from 2000ms to 30000ms (30 seconds)
-    
-    return () => clearInterval(interval);
-  }, [loadTasks]);
+    loadTasks(1, tasksPerPage, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run once on mount
 
-  const totalTasks = tasks.length;
-  const totalPages = Math.ceil(totalTasks / tasksPerPage);
-  const startIndex = (currentPage - 1) * tasksPerPage;
-  const endIndex = Math.min(startIndex + tasksPerPage, totalTasks);
-  const currentTasks = tasks.slice(startIndex, endIndex);
+  // Load more data when page changes
+  useEffect(() => {
+    if (tasks.length > 0) { // Skip initial load
+      loadTasks(currentPage, tasksPerPage, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage]);
+
+  // Reload when perPage changes
+  useEffect(() => {
+    if (tasks.length > 0) { // Skip initial load
+      setCurrentPage(1);
+      loadTasks(1, tasksPerPage, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasksPerPage]);
+
+  // Reload when tab changes
+  useEffect(() => {
+    setCurrentPage(1);
+    setServerOffset(0);
+    setHasMoreData(true);
+    loadTasks(1, tasksPerPage, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  // Filter tasks based on active tab
+  const filteredTasks = activeTab === 'deployed' 
+    ? tasks.filter(task => (task as any)._deploymentUrl) 
+    : tasks;
+
+  // For deployed tab, we accumulate data and slice locally
+  // For regular tasks tab, we load exactly what we need from server (no local slicing)
+  const totalTasks = activeTab === 'deployed' ? filteredTasks.length : totalCount;
+  const totalPages = activeTab === 'deployed' 
+    ? Math.ceil(filteredTasks.length / tasksPerPage) 
+    : Math.ceil(totalCount / tasksPerPage);
+  
+  let startIndex, endIndex, currentTasks;
+  
+  if (activeTab === 'deployed') {
+    // For deployed apps, slice the accumulated data
+    startIndex = (currentPage - 1) * tasksPerPage;
+    endIndex = Math.min(startIndex + tasksPerPage, filteredTasks.length);
+    currentTasks = filteredTasks.slice(startIndex, endIndex);
+  } else {
+    // For regular tasks, display all loaded data (already page-specific from server)
+    startIndex = (currentPage - 1) * tasksPerPage;
+    endIndex = startIndex + filteredTasks.length;
+    currentTasks = filteredTasks;
+  }
+  
+  // For deployed apps, show "X+" if there might be more
+  const displayTotalTasks = activeTab === 'deployed' && hasMoreData 
+    ? `${totalTasks}+` 
+    : totalTasks;
 
   const handleTaskClick = (urlId: string | undefined) => {
     if (urlId) {
-      navigate(`/chat/${urlId}`);
+      window.location.href = `/chat/${urlId}`;
     }
   };
 
   const handleRefresh = () => {
-    loadTasks();
+    setCurrentPage(1);
+    setServerOffset(0);
+    setHasMoreData(true);
+    loadTasks(1, tasksPerPage, true);
   };
 
   const handleDeleteTask = async (taskId: string, e: React.MouseEvent) => {
@@ -102,7 +256,11 @@ export const RecentTasks: React.FC = () => {
           await ChatAPI.deleteChat(taskId);
           console.log('Deleted chat from server:', taskId);
           setOpenMenuId(null);
-          loadTasks(); // Refresh the list
+          // Refresh from beginning
+          setServerOffset(0);
+          setHasMoreData(true);
+          loadTasks(1, tasksPerPage, true);
+          setCurrentPage(1);
         } else {
           console.warn('Cannot delete - not authenticated');
           alert('Please sign in to delete chats');
@@ -251,7 +409,30 @@ export const RecentTasks: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="[&_tr:last-child]:border-0 w-full">
-                      {currentTasks.length === 0 ? (
+                      {isLoadingFromServer ? (
+                        // Loading skeleton
+                        <>
+                          {[...Array(5)].map((_, index) => (
+                            <tr key={index} className="border-b animate-pulse">
+                              <td className="p-4 align-middle px-6 w-[70%]">
+                                <div className="flex items-start gap-2">
+                                  <div className="w-4 h-4 bg-gray-700 rounded mt-1.5"></div>
+                                  <div className="flex-1 min-w-0 space-y-2">
+                                    <div className="h-4 bg-gray-700 rounded w-3/4"></div>
+                                    <div className="h-3 bg-gray-700 rounded w-1/2"></div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="p-4 px-6 w-[25%]">
+                                <div className="h-4 bg-gray-700 rounded w-32"></div>
+                              </td>
+                              <td className="p-4 px-6 w-[5%]">
+                                <div className="h-6 bg-gray-700 rounded w-6 ml-auto mr-6"></div>
+                              </td>
+                            </tr>
+                          ))}
+                        </>
+                      ) : currentTasks.length === 0 ? (
                         <tr>
                           <td colSpan={3} className="p-12 text-center">
                             <div className="flex flex-col items-center justify-center space-y-3">
@@ -270,8 +451,17 @@ export const RecentTasks: React.FC = () => {
                                 />
                               </svg>
                               <div>
-                                <p className="text-lg font-medium text-gray-300">No apps yet</p>
-                                <p className="text-sm text-gray-500 mt-1">Start a new conversation to create your first app!</p>
+                                {activeTab === 'deployed' ? (
+                                  <>
+                                    <p className="text-lg font-medium text-gray-300">No deployed apps yet</p>
+                                    <p className="text-sm text-gray-500 mt-1">Publish your apps to see them here!</p>
+                                  </>
+                                ) : (
+                                  <>
+                                    <p className="text-lg font-medium text-gray-300">No apps yet</p>
+                                    <p className="text-sm text-gray-500 mt-1">Start a new conversation to create your first app!</p>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -305,13 +495,13 @@ export const RecentTasks: React.FC = () => {
                                     {task.description || 'New Chat'}
                                   </div>
                                   <span className="font-inter font-medium text-[13px] lineheight-5 tracking-normal text-white align-middle text-opacity-40 group-hover:text-opacity-60 transition-all duration-150 line-clamp-1">
-                                    {(task as any)._messageCount || task.messages?.length || 0} {((task as any)._messageCount || task.messages?.length || 0) === 1 ? 'message' : 'messages'}
+                                    {truncateMessage((task as any)._lastMessage) || `${(task as any)._messageCount || task.messages?.length || 0} ${((task as any)._messageCount || task.messages?.length || 0) === 1 ? 'message' : 'messages'}`}
                                   </span>
                                 </div>
                               </div>
                             </td>
                             <td className="p-4 [&:has([role=checkbox])]:pr-0 text-[#C2C2CC] text-[12px] md:text-[14px] pl-8 pr-6 py-4 w-[25%] font-inter opacity-50 group-hover:opacity-70 transition-all duration-150 align-top leading-6">
-                              {getRelativeTime(task.timestamp)}
+                              {formatDateTime(task.timestamp)}
                             </td>
                             <td className="p-4 [&:has([role=checkbox])]:pr-0 pl-2 pr-0 py-4 w-[5%] text-right align-top">
                               <div className="flex items-center justify-end gap-2 mr-6 relative">
@@ -383,10 +573,13 @@ export const RecentTasks: React.FC = () => {
               {/* Footer with Pagination */}
               <div className="flex items-center justify-between px-6 py-3 bg-[#18181a] text-[#8f8f98]">
                 <p className="text-[14px] font-[Inter] font-medium leading-4 text-white/40 w-[200px]">
-                  {totalTasks === 0 
+                  {isLoadingFromServer
+                    ? 'Loading apps...'
+                    : totalTasks === 0 
                     ? 'No apps yet' 
-                    : `Showing ${startIndex + 1}-${endIndex} out of ${totalTasks}`
+                    : `Showing ${startIndex + 1}-${endIndex} out of ${displayTotalTasks}`
                   }
+                  {isLoadingMore && <span className="ml-2 text-blue-400">Loading more...</span>}
                 </p>
                 {totalTasks > 0 && (
                   <>

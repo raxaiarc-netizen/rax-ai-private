@@ -1,85 +1,47 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useStore } from '@nanostores/react';
-import { netlifyConnection } from '~/lib/stores/netlify';
-import { vercelConnection } from '~/lib/stores/vercel';
 import { isGitLabConnected } from '~/lib/stores/gitlabConnection';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { streamingState } from '~/lib/stores/streaming';
 import { classNames } from '~/utils/classNames';
 import { useState } from 'react';
-import { NetlifyDeploymentLink } from '~/components/chat/NetlifyDeploymentLink.client';
-import { VercelDeploymentLink } from '~/components/chat/VercelDeploymentLink.client';
-import { useVercelDeploy } from '~/components/deploy/VercelDeploy.client';
-import { useNetlifyDeploy } from '~/components/deploy/NetlifyDeploy.client';
 import { useGitHubDeploy } from '~/components/deploy/GitHubDeploy.client';
 import { useGitLabDeploy } from '~/components/deploy/GitLabDeploy.client';
 import { GitHubDeploymentDialog } from '~/components/deploy/GitHubDeploymentDialog';
 import { GitLabDeploymentDialog } from '~/components/deploy/GitLabDeploymentDialog';
+import { CloudflareDeploymentDialog } from '~/components/deploy/CloudflareDeploymentDialog';
+import { VercelDeploymentDialog } from '~/components/deploy/VercelDeploymentDialog';
 
 interface DeployButtonProps {
-  onVercelDeploy?: () => Promise<void>;
-  onNetlifyDeploy?: () => Promise<void>;
   onGitHubDeploy?: () => Promise<void>;
   onGitLabDeploy?: () => Promise<void>;
+  onCloudfareDeploy?: () => Promise<void>;
 }
 
 export const DeployButton = ({
-  onVercelDeploy,
-  onNetlifyDeploy,
   onGitHubDeploy,
   onGitLabDeploy,
+  onCloudfareDeploy,
 }: DeployButtonProps) => {
-  const netlifyConn = useStore(netlifyConnection);
-  const vercelConn = useStore(vercelConnection);
   const gitlabIsConnected = useStore(isGitLabConnected);
   const [activePreviewIndex] = useState(0);
   const previews = useStore(workbenchStore.previews);
   const activePreview = previews[activePreviewIndex];
   const [isDeploying, setIsDeploying] = useState(false);
-  const [deployingTo, setDeployingTo] = useState<'netlify' | 'vercel' | 'github' | 'gitlab' | null>(null);
+  const [deployingTo, setDeployingTo] = useState<'github' | 'gitlab' | 'cloudflare' | null>(null);
   const isStreaming = useStore(streamingState);
-  const { handleVercelDeploy } = useVercelDeploy();
-  const { handleNetlifyDeploy } = useNetlifyDeploy();
   const { handleGitHubDeploy } = useGitHubDeploy();
   const { handleGitLabDeploy } = useGitLabDeploy();
   const [showGitHubDeploymentDialog, setShowGitHubDeploymentDialog] = useState(false);
   const [showGitLabDeploymentDialog, setShowGitLabDeploymentDialog] = useState(false);
+  const [showCloudflareDeploymentDialog, setShowCloudflareDeploymentDialog] = useState(false);
   const [githubDeploymentFiles, setGithubDeploymentFiles] = useState<Record<string, string> | null>(null);
   const [gitlabDeploymentFiles, setGitlabDeploymentFiles] = useState<Record<string, string> | null>(null);
   const [githubProjectName, setGithubProjectName] = useState('');
   const [gitlabProjectName, setGitlabProjectName] = useState('');
-
-  const handleVercelDeployClick = async () => {
-    setIsDeploying(true);
-    setDeployingTo('vercel');
-
-    try {
-      if (onVercelDeploy) {
-        await onVercelDeploy();
-      } else {
-        await handleVercelDeploy();
-      }
-    } finally {
-      setIsDeploying(false);
-      setDeployingTo(null);
-    }
-  };
-
-  const handleNetlifyDeployClick = async () => {
-    setIsDeploying(true);
-    setDeployingTo('netlify');
-
-    try {
-      if (onNetlifyDeploy) {
-        await onNetlifyDeploy();
-      } else {
-        await handleNetlifyDeploy();
-      }
-    } finally {
-      setIsDeploying(false);
-      setDeployingTo(null);
-    }
-  };
+  const [cloudflareProjectName, setCloudflareProjectName] = useState('');
+  const [showVercelDeploymentDialog, setShowVercelDeploymentDialog] = useState(false);
+  const [vercelProjectName, setVercelProjectName] = useState('');
 
   const handleGitHubDeployClick = async () => {
     setIsDeploying(true);
@@ -125,6 +87,43 @@ export const DeployButton = ({
     }
   };
 
+  const handleCloudflareDeployClick = async () => {
+    setIsDeploying(true);
+    setDeployingTo('cloudflare');
+
+    try {
+      if (onCloudfareDeploy) {
+        await onCloudfareDeploy();
+      } else {
+        // Get artifact name
+        const artifact = workbenchStore.firstArtifact;
+        if (artifact) {
+          setCloudflareProjectName(artifact.title || 'rax-project');
+          setShowCloudflareDeploymentDialog(true);
+        }
+      }
+    } finally {
+      setIsDeploying(false);
+      setDeployingTo(null);
+    }
+  };
+
+  const handleVercelDeployClick = async () => {
+    setIsDeploying(true);
+    setDeployingTo('cloudflare');
+
+    try {
+      const artifact = workbenchStore.firstArtifact;
+      if (artifact) {
+        setVercelProjectName(artifact.title || 'rax-project');
+        setShowVercelDeploymentDialog(true);
+      }
+    } finally {
+      setIsDeploying(false);
+      setDeployingTo(null);
+    }
+  };
+
   return (
     <>
       <div className="flex border border-rax-elements-borderColor rounded-md overflow-hidden text-sm">
@@ -148,51 +147,6 @@ export const DeployButton = ({
             sideOffset={5}
             align="end"
           >
-            <DropdownMenu.Item
-              className={classNames(
-                'cursor-pointer flex items-center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
-                {
-                  'opacity-60 cursor-not-allowed': isDeploying || !activePreview || !netlifyConn.user,
-                },
-              )}
-              disabled={isDeploying || !activePreview || !netlifyConn.user}
-              onClick={handleNetlifyDeployClick}
-            >
-              <img
-                className="w-5 h-5"
-                height="24"
-                width="24"
-                crossOrigin="anonymous"
-                src="https://cdn.simpleicons.org/netlify"
-              />
-              <span className="mx-auto">
-                {!netlifyConn.user ? 'No Netlify Account Connected' : 'Deploy to Netlify'}
-              </span>
-              {netlifyConn.user && <NetlifyDeploymentLink />}
-            </DropdownMenu.Item>
-
-            <DropdownMenu.Item
-              className={classNames(
-                'cursor-pointer flex items-center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
-                {
-                  'opacity-60 cursor-not-allowed': isDeploying || !activePreview || !vercelConn.user,
-                },
-              )}
-              disabled={isDeploying || !activePreview || !vercelConn.user}
-              onClick={handleVercelDeployClick}
-            >
-              <img
-                className="w-5 h-5 bg-black p-1 rounded"
-                height="24"
-                width="24"
-                crossOrigin="anonymous"
-                src="https://cdn.simpleicons.org/vercel/white"
-                alt="vercel"
-              />
-              <span className="mx-auto">{!vercelConn.user ? 'No Vercel Account Connected' : 'Deploy to Vercel'}</span>
-              {vercelConn.user && <VercelDeploymentLink />}
-            </DropdownMenu.Item>
-
             <DropdownMenu.Item
               className={classNames(
                 'cursor-pointer flex items-center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
@@ -235,9 +189,17 @@ export const DeployButton = ({
               <span className="mx-auto">{!gitlabIsConnected ? 'No GitLab Account Connected' : 'Deploy to GitLab'}</span>
             </DropdownMenu.Item>
 
+            <DropdownMenu.Separator className="h-px bg-rax-elements-borderColor my-1" />
+
             <DropdownMenu.Item
-              disabled
-              className="flex items-center w-full rounded-md px-4 py-2 text-sm text-rax-elements-textTertiary gap-2 opacity-60 cursor-not-allowed"
+              className={classNames(
+                'cursor-pointer flex items-center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
+                {
+                  'opacity-60 cursor-not-allowed': isDeploying || !activePreview,
+                },
+              )}
+              disabled={isDeploying || !activePreview}
+              onClick={handleCloudflareDeployClick}
             >
               <img
                 className="w-5 h-5"
@@ -247,7 +209,23 @@ export const DeployButton = ({
                 src="https://cdn.simpleicons.org/cloudflare"
                 alt="cloudflare"
               />
-              <span className="mx-auto">Deploy to Cloudflare (Coming Soon)</span>
+              <span className="mx-auto">Deploy to Cloudflare</span>
+            </DropdownMenu.Item>
+
+            <DropdownMenu.Item
+              className={classNames(
+                'cursor-pointer flex items-center w-full px-4 py-2 text-sm text-rax-elements-textPrimary hover:bg-rax-elements-item-backgroundActive gap-2 rounded-md group relative',
+                {
+                  'opacity-60 cursor-not-allowed': isDeploying || !activePreview,
+                },
+              )}
+              disabled={isDeploying || !activePreview}
+              onClick={handleVercelDeployClick}
+            >
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M24 22.525H0l12-21.05 12 21.05z" />
+              </svg>
+              <span className="mx-auto">Deploy to Vercel</span>
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Root>
@@ -270,6 +248,24 @@ export const DeployButton = ({
           onClose={() => setShowGitLabDeploymentDialog(false)}
           projectName={gitlabProjectName}
           files={gitlabDeploymentFiles}
+        />
+      )}
+
+      {/* Cloudflare Deployment Dialog */}
+      {showCloudflareDeploymentDialog && (
+        <CloudflareDeploymentDialog
+          isOpen={showCloudflareDeploymentDialog}
+          onClose={() => setShowCloudflareDeploymentDialog(false)}
+          projectName={cloudflareProjectName}
+        />
+      )}
+
+      {/* Vercel Deployment Dialog */}
+      {showVercelDeploymentDialog && (
+        <VercelDeploymentDialog
+          isOpen={showVercelDeploymentDialog}
+          onClose={() => setShowVercelDeploymentDialog(false)}
+          projectName={vercelProjectName}
         />
       )}
     </>

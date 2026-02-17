@@ -1,11 +1,17 @@
-import type { WebContainer } from '@webcontainer/api';
 import { path as nodePath } from '~/utils/path';
 import { atom, map, type MapStore } from 'nanostores';
-import type { ActionAlert, RaxAction, DeployAlert, FileHistory, SupabaseAction, SupabaseAlert } from '~/types/actions';
+import type { ActionAlert, RaxAction, DeployAlert, FileHistory, SupabaseAction, SupabaseAlert, WatcherAction, WatcherAlert } from '~/types/actions';
+import type { WatcherStatus } from '~/types/watcher';
 import { createScopedLogger } from '~/utils/logger';
 import { unreachable } from '~/utils/unreachable';
+import { WORK_DIR } from '~/utils/constants';
 import type { ActionCallbackData } from './message-parser';
 import type { RaxShell } from '~/utils/shell';
+import { cleanTerminalOutput } from '~/utils/shell';
+import { createTerminalWatcher } from '~/lib/services/terminalWatcher';
+import type { TerminalWatcherService } from '~/lib/services/terminalWatcher';
+import { getRuntime, hasRuntime } from '~/lib/runtime/factory';
+import type { RuntimeAdapter } from '~/lib/runtime/adapter';
 
 const logger = createScopedLogger('ActionRunner');
 
@@ -64,34 +70,83 @@ class ActionCommandError extends Error {
 }
 
 export class ActionRunner {
-  #webcontainer: Promise<WebContainer>;
+  #runtime: RuntimeAdapter | null = null;
   #currentExecutionPromise: Promise<void> = Promise.resolve();
   #shellTerminal: () => RaxShell;
+  #terminalWatcher?: TerminalWatcherService;
   runnerId = atom<string>(`${Date.now()}`);
   actions: ActionsMap = map({});
   onAlert?: (alert: ActionAlert) => void;
   onSupabaseAlert?: (alert: SupabaseAlert) => void;
   onDeployAlert?: (alert: DeployAlert) => void;
+  onWatcherAlert?: (alert: WatcherAlert) => void;
+  onWatcherStatusUpdate?: (status: WatcherStatus) => void;
   onToggleTerminal?: (show: boolean) => void;
   onSwitchView?: (view: 'code' | 'preview' | 'diff') => void;
+  onSendMessage?: (message: string) => void; // Callback to send errors to chat
   buildOutput?: { path: string; exitCode: number; output: string };
 
   constructor(
-    webcontainerPromise: Promise<WebContainer>,
     getShellTerminal: () => RaxShell,
     onAlert?: (alert: ActionAlert) => void,
     onSupabaseAlert?: (alert: SupabaseAlert) => void,
     onDeployAlert?: (alert: DeployAlert) => void,
+    onWatcherAlert?: (alert: WatcherAlert) => void,
+    onWatcherStatusUpdate?: (status: WatcherStatus) => void,
     onToggleTerminal?: (show: boolean) => void,
     onSwitchView?: (view: 'code' | 'preview' | 'diff') => void,
+    onSendMessage?: (message: string) => void,
   ) {
-    this.#webcontainer = webcontainerPromise;
     this.#shellTerminal = getShellTerminal;
     this.onAlert = onAlert;
     this.onSupabaseAlert = onSupabaseAlert;
     this.onDeployAlert = onDeployAlert;
+    this.onWatcherAlert = onWatcherAlert;
+    this.onWatcherStatusUpdate = onWatcherStatusUpdate;
     this.onToggleTerminal = onToggleTerminal;
     this.onSwitchView = onSwitchView;
+    this.onSendMessage = onSendMessage;
+
+    // Initialize runtime adapter
+    if (hasRuntime()) {
+      this.#runtime = getRuntime();
+    }
+  }
+
+  /**
+   * Cleanup method - call when component unmounts or chat is closed
+   * Ensures watcher is properly stopped to prevent background LLM calls
+   */
+  async dispose() {
+    logger.info('Disposing ActionRunner - cleaning up resources');
+
+    // Stop any active watcher to prevent zombie processes
+    if (this.#terminalWatcher && this.#terminalWatcher.isActive()) {
+      logger.info('Stopping active watcher on dispose');
+      await this.#terminalWatcher.stopWatching('component_unmount');
+      this.#terminalWatcher = undefined;
+    }
+  }
+
+  /**
+   * Normalize file paths from LLM to ensure consistent format
+   * LLM can return either relative paths (src/App.tsx) or absolute paths (/home/project/src/App.tsx)
+   * This method ensures all paths start with WORK_DIR for consistent processing
+   */
+  private normalizeFilePath(filePath: string): string {
+    // Already has correct prefix
+    if (filePath.startsWith(WORK_DIR)) {
+      return filePath;
+    }
+
+    // Absolute path with wrong prefix - remove leading slashes and prepend WORK_DIR
+    if (filePath.startsWith('/')) {
+      logger.warn(`Unexpected absolute path: ${filePath}, normalizing to WORK_DIR`);
+      return nodePath.join(WORK_DIR, filePath.replace(/^\/+/, ''));
+    }
+
+    // Relative path - prepend WORK_DIR
+    return nodePath.join(WORK_DIR, filePath);
   }
 
   addAction(data: ActionCallbackData) {
@@ -118,9 +173,8 @@ export class ActionRunner {
       abortSignal: abortController.signal,
     });
 
-    this.#currentExecutionPromise.then(() => {
-      this.#updateAction(actionId, { status: 'running' });
-    });
+    // REMOVED: Don't wait for execution queue to show 'running' status
+    // Status will be set to 'running' immediately when runAction is called
   }
 
   async runAction(data: ActionCallbackData, isStreaming: boolean = false) {
@@ -139,7 +193,22 @@ export class ActionRunner {
       return; // No return value here
     }
 
-    this.#updateAction(actionId, { ...action, ...data.action, executed: !isStreaming });
+    // FIXED: Only set status to 'running' once (not on every streaming update)
+    // This prevents the CSS animation from restarting on every word/line change
+    const updateData: any = {
+      ...action,
+      ...data.action,
+      executed: !isStreaming,
+    };
+
+    // Only set status to 'running' if not already running
+    // This prevents animation restart on streaming updates
+    if (action.status !== 'running') {
+      updateData.status = 'running';
+    }
+    // If already running, status stays 'running' - no animation restart!
+
+    this.#updateAction(actionId, updateData);
 
     this.#currentExecutionPromise = this.#currentExecutionPromise
       .then(() => {
@@ -157,12 +226,22 @@ export class ActionRunner {
   async #executeAction(actionId: string, isStreaming: boolean = false) {
     const action = this.actions.get()[actionId];
 
-    this.#updateAction(actionId, { status: 'running' });
+    // Status already set to 'running' in runAction, no need to set again
+    // this.#updateAction(actionId, { status: 'running' });
 
     try {
       switch (action.type) {
+        case 'watcher': {
+          await this.#runWatcherAction(action as WatcherAction);
+          break;
+        }
         case 'shell': {
-          await this.#runShellAction(action);
+          // Shell actions are deprecated - watcher handles all commands now
+          logger.warn('Shell action ignored - use watcher instead', { action });
+          this.#updateAction(actionId, { 
+            status: 'aborted',
+            error: 'Shell actions are deprecated. Use terminal watcher instead.',
+          });
           break;
         }
         case 'file': {
@@ -192,43 +271,24 @@ export class ActionRunner {
           break;
         }
         case 'start': {
-          // making the start app non blocking
-
-          this.#runStartAction(action)
-            .then(() => this.#updateAction(actionId, { status: 'complete' }))
-            .catch((err: Error) => {
-              if (action.abortSignal.aborted) {
-                return;
-              }
-
-              this.#updateAction(actionId, { status: 'failed', error: 'Action failed' });
-              logger.error(`[${action.type}]:Action failed\n\n`, err);
-
-              if (!(err instanceof ActionCommandError)) {
-                return;
-              }
-
-              this.onAlert?.({
-                type: 'error',
-                title: 'Dev Server Failed',
-                description: err.header,
-                content: err.output,
-              });
-            });
-
-          /*
-           * adding a delay to avoid any race condition between 2 start actions
-           * i am up for a better approach
-           */
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-
-          return;
+          // Start actions are deprecated - watcher handles dev server startup now
+          logger.warn('Start action ignored - use watcher instead', { action });
+          this.#updateAction(actionId, { 
+            status: 'aborted',
+            error: 'Start actions are deprecated. Use terminal watcher instead.',
+          });
+          break;
         }
       }
 
-      this.#updateAction(actionId, {
-        status: isStreaming ? 'running' : action.abortSignal.aborted ? 'aborted' : 'complete',
-      });
+      // FIXED: Don't mark as complete during streaming to prevent flickering
+      // During streaming, status stays 'running' for continuous blue glow
+      // Only mark complete when streaming finishes (isStreaming: false)
+      if (!isStreaming) {
+        this.#updateAction(actionId, {
+          status: action.abortSignal.aborted ? 'aborted' : 'complete',
+        });
+      }
     } catch (error) {
       if (action.abortSignal.aborted) {
         return;
@@ -307,18 +367,21 @@ export class ActionRunner {
     }
 
     // Auto-detect if npm install is needed
-    const webcontainer = await this.#webcontainer;
+    if (!this.#runtime) {
+      throw new Error('Runtime not available');
+    }
+
     let needsInstall = false;
     let hasPackageJson = false;
 
     try {
       // Check if package.json exists
-      await webcontainer.fs.readFile('package.json', 'utf-8');
+      await this.#runtime.fs.readFile('package.json', 'utf-8');
       hasPackageJson = true;
 
       // Check if node_modules exists
       try {
-        await webcontainer.fs.readdir('node_modules');
+        await this.#runtime.fs.readdir('node_modules');
         logger.debug('node_modules already exists, skipping install');
       } catch {
         // node_modules doesn't exist
@@ -377,17 +440,45 @@ export class ActionRunner {
       unreachable('Expected file action');
     }
 
-    const webcontainer = await this.#webcontainer;
-    const relativePath = nodePath.relative(webcontainer.workdir, action.filePath);
+    if (!this.#runtime) {
+      throw new Error('Runtime not available');
+    }
 
-    let folder = nodePath.dirname(relativePath);
+    // Normalize path to ensure consistent format (always starts with WORK_DIR)
+    const normalizedPath = this.normalizeFilePath(action.filePath);
+
+    // Handle path based on runtime type
+    let targetPath: string;
+    if (this.#runtime.type === 'webcontainer') {
+      // For WebContainer, convert absolute virtual path to relative path
+      if (!normalizedPath.startsWith('/')) {
+        // Already relative - use as-is
+        targetPath = normalizedPath;
+      } else if (normalizedPath.startsWith(WORK_DIR)) {
+        // Absolute with correct prefix - make relative to WORK_DIR
+        targetPath = normalizedPath.slice(WORK_DIR.length + 1);
+      } else {
+        // Absolute with wrong prefix - error
+        throw new Error(`Invalid file path outside workspace: ${normalizedPath}`);
+      }
+
+      // Validate result
+      if (!targetPath || targetPath.startsWith('..')) {
+        throw new Error(`EINVAL: invalid file path '${action.filePath}' (normalized: ${normalizedPath})`);
+      }
+    } else {
+      // For native/Electron, use the normalized absolute path
+      targetPath = normalizedPath;
+    }
+
+    let folder = nodePath.dirname(targetPath);
 
     // remove trailing slashes
     folder = folder.replace(/\/+$/g, '');
 
     if (folder !== '.') {
       try {
-        await webcontainer.fs.mkdir(folder, { recursive: true });
+        await this.#runtime.fs.mkdir(folder, { recursive: true });
         logger.debug('Created folder', folder);
       } catch (error) {
         logger.error('Failed to create folder\n\n', error);
@@ -395,10 +486,125 @@ export class ActionRunner {
     }
 
     try {
-      await webcontainer.fs.writeFile(relativePath, action.content);
-      logger.debug(`File written ${relativePath}`);
+      // Validate action.content is a string
+      if (typeof action.content !== 'string') {
+        logger.error(`Invalid action.content type for ${targetPath}:`, typeof action.content);
+        logger.error('Content value:', action.content);
+        throw new Error(`File action content must be a string, got ${typeof action.content}`);
+      }
+      
+      // CRITICAL FIX: Clean corrupted content
+      // Remove D1 database responses, API logs, and other stdout pollution
+      let cleanContent = action.content;
+      
+      // Detect if content is corrupted (contains database responses or API logs)
+      const corruptionPatterns = [
+        /\[?\{"success":\d+,"meta":\d+,"results":\d+\}/g,  // D1 responses
+        /\[?\{"filePath":"[^"]+","content":"/g,             // API request data
+        /"miniflare\.db"/g,                                 // Miniflare logs
+        /\[\["Native",\d+\],/g,                             // Native bindings
+        /"D1PreparedStatement"/g,                           // D1 statements
+        /"HeadResult"/g,                                    // R2 head results
+      ];
+      
+      let hasCorruption = false;
+      for (const pattern of corruptionPatterns) {
+        if (pattern.test(cleanContent)) {
+          hasCorruption = true;
+          break;
+        }
+      }
+      
+      if (hasCorruption) {
+        logger.warn(`Detected corrupted content in ${targetPath}, attempting to clean...`);
+        
+        // Try to extract the actual file content from the corrupted data
+        // Look for JSON content pattern: {"filePath":"...","content":"ACTUAL_CONTENT",...}
+        const contentMatch = cleanContent.match(/"content":"((?:[^"\\]|\\.)*)"/);
+        if (contentMatch && contentMatch[1]) {
+          // Unescape the JSON string
+          try {
+            cleanContent = JSON.parse(`"${contentMatch[1]}"`);
+            logger.info(`Successfully extracted clean content for ${targetPath} (${cleanContent.length} chars)`);
+          } catch (e) {
+            logger.error(`Failed to parse extracted content for ${targetPath}:`, e);
+          }
+        }
+        
+        // If that didn't work, try to find content between markers
+        if (hasCorruption && cleanContent === action.content) {
+          // Remove everything before and after the actual file content
+          // Look for patterns like: ...}some_actual_content[{"id":...
+          cleanContent = cleanContent
+            .replace(/^\[?\{[^}]*\}[^\n]*/g, '')  // Remove leading JSON objects
+            .replace(/\[?\{[^}]*\}[^\n]*$/g, '')  // Remove trailing JSON objects
+            .trim();
+        }
+      }
+      
+      // Final validation - ensure content looks reasonable
+      if (cleanContent.length === 0 && action.content.length > 0) {
+        logger.error(`Cleaning resulted in empty content for ${targetPath}!`);
+        logger.error(`Original length: ${action.content.length}, tried to extract from: ${action.content.substring(0, 500)}`);
+        throw new Error(`Failed to extract clean content from corrupted data for ${targetPath}`);
+      }
+
+      logger.debug(`Writing file ${targetPath} (${cleanContent.length} chars)`);
+
+      await this.#runtime.fs.writeFile(targetPath, cleanContent);
+      logger.debug(`File written ${targetPath}`);
+
+      // In native/Electron mode, there's no file watcher to update the store,
+      // so we need to explicitly update the files store after writing.
+      if (this.#runtime.type === 'native') {
+        try {
+          const { workbenchStore } = await import('~/lib/stores/workbench');
+
+          // Use normalized path as store key (already has /home/project/... prefix)
+          // This matches the convention used by WebContainer and the rest of the app
+          const storeKey = normalizedPath;
+
+          workbenchStore.files.setKey(storeKey, {
+            type: 'file',
+            content: cleanContent,
+            isBinary: false,
+          });
+
+          // Ensure parent directories exist in the store (only within WORK_DIR)
+          // Extract the relative path under /home/project/ and create intermediate dirs
+          const relativeToWorkDir = storeKey.startsWith(WORK_DIR + '/')
+            ? storeKey.slice(WORK_DIR.length + 1)
+            : storeKey;
+          const relativeParts = relativeToWorkDir.split('/');
+
+          for (let i = 1; i < relativeParts.length; i++) {
+            const dirPath = WORK_DIR + '/' + relativeParts.slice(0, i).join('/');
+
+            if (!workbenchStore.files.get()[dirPath]) {
+              workbenchStore.files.setKey(dirPath, { type: 'folder' });
+            }
+          }
+
+          logger.debug(`Files store updated for: ${storeKey}`);
+        } catch (storeError) {
+          logger.warn('Failed to update files store (non-critical):', storeError);
+        }
+      }
+
+      // Trigger preview refresh after file write
+      // Use setTimeout to allow dev server time to recompile
+      setTimeout(async () => {
+        try {
+          const { workbenchStore } = await import('~/lib/stores/workbench');
+          workbenchStore.refreshAllPreviews();
+          logger.debug(`Preview refresh triggered for: ${targetPath}`);
+        } catch (refreshError) {
+          logger.warn('Failed to refresh preview (non-critical):', refreshError);
+        }
+      }, 500);
     } catch (error) {
       logger.error('Failed to write file\n\n', error);
+      throw error;
     }
   }
 
@@ -410,11 +616,14 @@ export class ActionRunner {
 
   async getFileHistory(filePath: string): Promise<FileHistory | null> {
     try {
-      const webcontainer = await this.#webcontainer;
-      const historyPath = this.#getHistoryPath(filePath);
-      const content = await webcontainer.fs.readFile(historyPath, 'utf-8');
+      if (!this.#runtime) {
+        throw new Error('Runtime not available');
+      }
 
-      return JSON.parse(content);
+      const historyPath = this.#getHistoryPath(filePath);
+      const content = await this.#runtime.fs.readFile(historyPath, 'utf-8');
+
+      return JSON.parse(content as string);
     } catch (error) {
       logger.error('Failed to get file history:', error);
       return null;
@@ -453,20 +662,24 @@ export class ActionRunner {
       source: 'netlify',
     });
 
-    const webcontainer = await this.#webcontainer;
+    if (!this.#runtime) {
+      throw new Error('Runtime not available');
+    }
 
     // Create a new terminal specifically for the build
-    // Use pnpm for faster build performance
-    const buildProcess = await webcontainer.spawn('pnpm', ['run', 'build']);
+    const buildProcess = await this.#runtime.terminal.spawn('npm', ['run', 'build'], {});
 
     let output = '';
-    buildProcess.output.pipeTo(
-      new WritableStream({
-        write(data) {
-          output += data;
-        },
-      }),
-    );
+    const reader = buildProcess.output.getReader();
+
+    // Read output
+    (async () => {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        output += value;
+      }
+    })();
 
     const exitCode = await buildProcess.exit;
 
@@ -502,12 +715,21 @@ export class ActionRunner {
 
     let buildDir = '';
 
+    // Get workdir based on runtime type
+    let workdir = this.#runtime.workingDirectory || WORK_DIR;
+    if (this.#runtime.type === 'webcontainer') {
+      const { WebContainerAdapter } = await import('~/lib/runtime/adapters/webcontainer');
+      const adapter = this.#runtime as unknown as InstanceType<typeof WebContainerAdapter>;
+      const wc = await adapter.getWebContainer();
+      workdir = wc.workdir;
+    }
+
     // Try to find the first existing build directory
     for (const dir of commonBuildDirs) {
-      const dirPath = nodePath.join(webcontainer.workdir, dir);
+      const dirPath = nodePath.join(workdir, dir);
 
       try {
-        await webcontainer.fs.readdir(dirPath);
+        await this.#runtime.fs.readdir(dirPath);
         buildDir = dirPath;
         break;
       } catch {
@@ -517,7 +739,7 @@ export class ActionRunner {
 
     // If no build directory was found, use the default (dist)
     if (!buildDir) {
-      buildDir = nodePath.join(webcontainer.workdir, 'dist');
+      buildDir = nodePath.join(workdir, 'dist');
     }
 
     return {
@@ -638,9 +860,12 @@ export class ActionRunner {
       if (rmMatch) {
         const filePaths = rmMatch[1].split(/\s+/);
 
-        // Check if any of the files exist using WebContainer
+        // Check if any of the files exist using runtime
         try {
-          const webcontainer = await this.#webcontainer;
+          if (!this.#runtime) {
+            return { shouldModify: false };
+          }
+
           const existingFiles = [];
 
           for (const filePath of filePaths) {
@@ -649,7 +874,7 @@ export class ActionRunner {
             } // Skip flags
 
             try {
-              await webcontainer.fs.readFile(filePath);
+              await this.#runtime.fs.readFile(filePath);
               existingFiles.push(filePath);
             } catch {
               // File doesn't exist, skip it
@@ -685,8 +910,11 @@ export class ActionRunner {
         const targetDir = cdMatch[1].trim();
 
         try {
-          const webcontainer = await this.#webcontainer;
-          await webcontainer.fs.readdir(targetDir);
+          if (!this.#runtime) {
+            return { shouldModify: false };
+          }
+
+          await this.#runtime.fs.readdir(targetDir);
         } catch {
           return {
             shouldModify: true,
@@ -705,8 +933,11 @@ export class ActionRunner {
         const sourceFile = parts[1];
 
         try {
-          const webcontainer = await this.#webcontainer;
-          await webcontainer.fs.readFile(sourceFile);
+          if (!this.#runtime) {
+            return { shouldModify: false };
+          }
+
+          await this.#runtime.fs.readFile(sourceFile);
         } catch {
           return {
             shouldModify: false,
@@ -717,6 +948,204 @@ export class ActionRunner {
     }
 
     return { shouldModify: false };
+  }
+
+  async #runWatcherAction(action: WatcherAction) {
+    if (action.type !== 'watcher') {
+      unreachable('Expected watcher action');
+    }
+
+    logger.info('Running watcher action', { action: action.action, command: action.command });
+
+    const shell = this.#shellTerminal();
+    await shell.ready();
+
+    // Create a new terminal watcher instance per action
+    // This prevents cross-contamination between different projects/sessions
+    if (!this.#terminalWatcher || !this.#terminalWatcher.isActive()) {
+      this.#terminalWatcher = createTerminalWatcher(shell);
+      
+      // Subscribe to watcher events
+      this.#terminalWatcher.onEvent((event) => {
+        logger.debug('Watcher event', { type: event.type, state: event.state });
+        
+        // Update workbench store with watcher status for UI
+        const currentStatus = this.#terminalWatcher?.getStatus();
+        if (currentStatus && this.onWatcherStatusUpdate) {
+          this.onWatcherStatusUpdate(currentStatus);
+        }
+        
+        // Emit watcher alerts based on events
+        if (event.type === 'error' && this.onWatcherAlert) {
+          this.onWatcherAlert({
+            type: 'error',
+            title: 'Watcher Error',
+            description: 'Terminal watcher encountered an error',
+            content: event.data?.error || 'Unknown error',
+            source: 'watcher',
+            canRetry: true,
+          });
+        }
+        
+        if (event.type === 'complete' && this.onWatcherAlert) {
+          const finalState = event.data?.metrics?.finalState;
+          if (finalState === 'success') {
+            this.onWatcherAlert({
+              type: 'success',
+              title: 'Application Ready',
+              description: 'Your application is running successfully!',
+              source: 'watcher',
+            });
+          }
+        }
+      });
+    }
+
+    switch (action.action) {
+      case 'start': {
+        // Start watching terminal - THIS BLOCKS UNTIL WATCHER COMPLETES
+        logger.info('Starting terminal watcher - will block until complete');
+        
+        // Show terminal
+        if (this.onToggleTerminal) {
+          this.onToggleTerminal(true);
+        }
+        
+        // Immediately update UI with initializing status
+        if (this.onWatcherStatusUpdate) {
+          this.onWatcherStatusUpdate({
+            state: 'initializing',
+            message: 'Preparing terminal watcher...',
+            timestamp: Date.now(),
+            progress: 0,
+          });
+        }
+        
+        try {
+          if (!this.#runtime) {
+            throw new Error('Runtime not available');
+          }
+
+          // Create error callback to send errors to chat
+          const handleError = (error: string, context: any) => {
+            logger.info('📤 Error detected by watcher, sending to chat for AI to fix');
+
+            // Format error message for chat
+            const errorMessage = `🚨 **Terminal Error Detected**
+
+**Error:** ${error}
+
+**Terminal Output:**
+\`\`\`
+${context.terminalOutput}
+\`\`\`
+
+**Previous Commands:**
+${context.previousCommands.map((cmd: string) => `- ${cmd}`).join('\n')}
+
+**Project Context:**
+- Type: ${context.projectContext.projectType}
+- Package Manager: ${context.projectContext.packageManager}
+- Has package.json: ${context.projectContext.hasPackageJson ? 'Yes' : 'No'}
+- Has node_modules: ${context.projectContext.hasNodeModules ? 'Yes' : 'No'}
+${context.projectContext.workingDirectory ? `- Working Directory: ${context.projectContext.workingDirectory}` : ''}
+
+Please analyze this error and provide a fix.`;
+
+            // Send to chat
+            if (this.onSendMessage) {
+              this.onSendMessage(errorMessage);
+            }
+          };
+
+          // Start watcher with runtime for context and error callback
+          // This Promise only resolves when watcher finishes (success/error/timeout)
+          await this.#terminalWatcher.startWatching(this.#runtime, handleError);
+          
+          logger.info('Watcher completed successfully, continuing with response');
+          
+          // Update UI with final success status
+          const finalStatus = this.#terminalWatcher.getStatus();
+          if (finalStatus && this.onWatcherStatusUpdate) {
+            this.onWatcherStatusUpdate(finalStatus);
+          }
+          
+          // Switch to preview view after successful completion
+          if (this.onSwitchView) {
+            this.onSwitchView('preview');
+          }
+        } catch (error) {
+          logger.error('Watcher failed', { error });
+          
+          // Emit error alert
+          if (this.onWatcherAlert) {
+            this.onWatcherAlert({
+              type: 'error',
+              title: 'Terminal Watcher Failed',
+              description: error instanceof Error ? error.message : 'Watcher encountered an error',
+              source: 'watcher',
+              canRetry: true,
+            });
+          }
+          
+          // Don't throw - allow LLM to continue with explanation
+        }
+        break;
+      }
+      
+      case 'stop': {
+        // Stop watching terminal
+        logger.info('Stopping terminal watcher');
+        if (this.#terminalWatcher) {
+          await this.#terminalWatcher.stopWatching(action.reason);
+        }
+        break;
+      }
+      
+      case 'command': {
+        // Execute a command through watcher
+        if (action.command && this.#terminalWatcher) {
+          logger.info('Executing watcher command', { command: action.command });
+          await this.#terminalWatcher.executeCommand(action.command);
+        }
+        break;
+      }
+      
+      case 'complete': {
+        // Watcher completed successfully
+        logger.info('Watcher completed', { status: action.status });
+        if (this.#terminalWatcher) {
+          await this.#terminalWatcher.stopWatching('complete');
+        }
+        
+        // Switch to preview view
+        if (this.onSwitchView) {
+          this.onSwitchView('preview');
+        }
+        break;
+      }
+      
+      case 'error': {
+        // Watcher encountered error
+        logger.error('Watcher error', { reason: action.reason });
+        if (this.#terminalWatcher) {
+          await this.#terminalWatcher.stopWatching('error');
+        }
+        
+        // Emit error alert
+        if (this.onWatcherAlert) {
+          this.onWatcherAlert({
+            type: 'error',
+            title: 'Terminal Watcher Error',
+            description: action.reason || 'An error occurred',
+            content: action.content,
+            source: 'watcher',
+            canRetry: true,
+          });
+        }
+        break;
+      }
+    }
   }
 
   #createEnhancedShellError(
@@ -807,4 +1236,5 @@ export class ActionRunner {
       details: `Command: ${trimmedCommand}\n\nOutput: ${output || 'No output available'}${suggestion}`,
     };
   }
+
 }

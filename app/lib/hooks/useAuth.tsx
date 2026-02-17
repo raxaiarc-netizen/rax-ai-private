@@ -1,13 +1,15 @@
 import { useState, useEffect, createContext, useContext, type ReactNode } from 'react';
+import { getSupabaseBrowserClient } from '../supabase/client';
+import type { AuthUser } from '../supabase/auth';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 
 interface User {
   id: string;
   email: string;
   name: string | null;
   avatar_url: string | null;
-  credits_daily: number;
-  credits_purchased: number;
-  credits_total: number;
+  email_verified: boolean;
+  created_at: string;
 }
 
 interface AuthContextType {
@@ -17,36 +19,41 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  signUp: (email: string, password: string, name?: string) => Promise<void>;
+  signInWithOAuth: (provider: 'github' | 'google') => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function convertSupabaseUser(user: SupabaseUser): User {
+  return {
+    id: user.id,
+    email: user.email || '',
+    name: user.user_metadata?.name || user.user_metadata?.full_name || null,
+    avatar_url: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
+    email_verified: user.email_confirmed_at !== null,
+    created_at: user.created_at,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const supabase = getSupabaseBrowserClient();
 
   const fetchUser = async () => {
     try {
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+        
+      if (error) {
+        console.error('Failed to fetch session:', error);
         setUser(null);
-        setIsLoading(false);
-        return;
-      }
-
-      const response = await fetch('/api/auth/me', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setUser(data.user);
+      } else if (session?.user) {
+        setUser(convertSupabaseUser(session.user));
       } else {
-        // Token invalid, clear it
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
         setUser(null);
       }
     } catch (error) {
@@ -58,41 +65,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (email: string, password: string) => {
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Login failed');
+    if (error) {
+      throw new Error(error.message || 'Login failed');
     }
 
-    localStorage.setItem('accessToken', data.accessToken);
-    localStorage.setItem('refreshToken', data.refreshToken);
-    setUser(data.user);
+    if (data.user) {
+      setUser(convertSupabaseUser(data.user));
+    }
+  };
+
+  const signUp = async (email: string, password: string, name?: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          name,
+        },
+        emailRedirectTo: `${window.location.origin}/api/auth/callback`,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message || 'Sign up failed');
+    }
+
+    // Supabase may require email confirmation
+    if (data.user && data.session) {
+      setUser(convertSupabaseUser(data.user));
+    }
+  };
+
+  const signInWithOAuth = async (provider: 'github' | 'google') => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/api/auth/callback`,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message || 'OAuth login failed');
+    }
   };
 
   const logout = async () => {
     try {
-      const token = localStorage.getItem('accessToken');
-      if (token) {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-      }
+      await supabase.auth.signOut();
+      setUser(null);
+      window.location.href = '/';
     } catch (error) {
       console.error('Logout error:', error);
-    } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
       setUser(null);
-      window.location.href = '/login';
     }
   };
 
@@ -102,6 +131,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     fetchUser();
+    
+    // Listen for auth state changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setUser(convertSupabaseUser(session.user));
+      } else {
+        setUser(null);
+      }
+    });
+    
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   return (
@@ -113,6 +157,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         refreshUser,
+        signUp,
+        signInWithOAuth,
       }}
     >
       {children}
@@ -127,5 +173,3 @@ export function useAuth() {
   }
   return context;
 }
-
-

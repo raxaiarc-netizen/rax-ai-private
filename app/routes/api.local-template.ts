@@ -73,26 +73,29 @@ export async function loader({ request }: { request: Request }) {
     return json({ error: 'Template name is required' }, { status: 400 });
   }
 
-  // Check if we're in a Node.js environment (not Cloudflare Workers)
-  if (typeof process === 'undefined' || !process.cwd) {
-    return json(
-      {
-        error: 'Local templates are only supported in development mode (Node.js environment)',
-        hint: 'Set USE_LOCAL_TEMPLATES to false in production or use GitHub templates',
-      },
-      { status: 500 }
-    );
-  }
-
   try {
+    // Check if we're in a Node.js environment (not Cloudflare Workers)
+    if (typeof process === 'undefined' || !process.cwd) {
+      // Silently fail with 404 so the fallback to GitHub works smoothly
+      return json(
+        {
+          error: 'Local templates unavailable',
+          fallback: true,
+        },
+        { status: 404 }
+      );
+    }
+
     const files = await readLocalTemplate(templateName);
     return json(files);
   } catch (error) {
+    // Log error for debugging but return clean 404 for fallback
     console.error('Error loading local template:', error);
     
     return json(
       {
-        error: 'Failed to load local template',
+        error: 'Local template not found',
+        fallback: true,
         details: error instanceof Error ? error.message : String(error),
       },
       { status: 404 }
