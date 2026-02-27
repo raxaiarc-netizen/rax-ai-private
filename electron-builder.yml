@@ -43,6 +43,11 @@ mac:
   gatekeeperAssess: false
   entitlements: assets/entitlements.mac.plist
   entitlementsInherit: assets/entitlements.mac.plist
+  # Register rax:// custom URL protocol so the OS routes deep links to the app
+  protocols:
+    - name: Rax
+      schemes:
+        - rax
 
 # Notarization — runs after code signing
 afterSign: scripts/notarize.cjs

@@ -26,6 +26,45 @@ const __dirname = path.dirname(__filename);
 const isDev = !app.isPackaged;
 const REMIX_PORT = isDev ? 5173 : 3000;
 
+// ── Deep Link (rax:// custom protocol) ───────────────────────────────────────
+
+/**
+ * Parse a rax:// deep link URL and forward auth tokens to the renderer.
+ * Called from both the macOS `open-url` event and the Windows/Linux
+ * `second-instance` event.
+ *
+ * Expected URL format:
+ *   rax://auth?access_token=xxx&refresh_token=yyy
+ *   rax://auth?error=xxx
+ */
+function handleDeepLink(url: string): void {
+  console.log('[DeepLink] Received:', url);
+
+  try {
+    const parsed = new URL(url);
+
+    if (parsed.hostname === 'auth') {
+      const accessToken = parsed.searchParams.get('access_token');
+      const refreshToken = parsed.searchParams.get('refresh_token');
+      const error = parsed.searchParams.get('error');
+
+      if (mainWindow) {
+        mainWindow.focus();
+        mainWindow.webContents.send('auth:deep-link', {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          error,
+        });
+        console.log('[DeepLink] Auth payload forwarded to renderer');
+      } else {
+        console.warn('[DeepLink] mainWindow is null, cannot forward auth payload');
+      }
+    }
+  } catch (err) {
+    console.error('[DeepLink] Failed to parse URL:', url, err);
+  }
+}
+
 // Initialize electron-store for persistent storage with corruption recovery
 function createStore(): Store {
   try {
@@ -295,6 +334,66 @@ async function startRemixServer() {
           } else if (Array.isArray(val)) {
             forwardHeaders[key] = val.join(', ');
           }
+        }
+
+        // ── Auth Cookie Injection ──────────────────────────────────────────
+        // The Cloudflare server's createSupabaseServerClient reads auth from
+        // cookies (via @supabase/ssr's parseCookieHeader), NOT from the
+        // Authorization header. In Electron, auth is stored in localStorage
+        // and sent via the Authorization header by our fetch interceptor.
+        //
+        // Here we convert the Bearer token into the cookie format that
+        // the Supabase SSR SDK expects: `sb-<ref>-auth-token=base64-<data>`
+        // split into chunks of ~3180 chars each.
+        // ───────────────────────────────────────────────────────────────────
+        const authHeader = forwardHeaders['authorization'] || forwardHeaders['Authorization'] || '';
+        if (authHeader.startsWith('Bearer ')) {
+          const accessToken = authHeader.slice(7);
+
+          // Build a minimal Supabase session JSON that the SDK can parse
+          const sessionData = JSON.stringify({
+            access_token: accessToken,
+            token_type: 'bearer',
+            expires_in: 3600,
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            refresh_token: '',
+          });
+
+          // Encode as base64 (Supabase SSR uses base64- prefix for chunked cookies)
+          const base64Session = Buffer.from(sessionData).toString('base64');
+
+          // The Supabase SSR SDK cookie name is sb-<ref>-auth-token
+          // The project ref is extracted from the Supabase URL in the env
+          const supabaseUrl = process.env.SUPABASE_URL || '';
+          const urlMatch = supabaseUrl.match(/https:\/\/([^.]+)\./);
+          const projectRef = urlMatch ? urlMatch[1] : 'xxfnfxftzzhxuwnlekot';
+
+          // Split into chunks of ~3180 chars (Supabase SSR SDK limit)
+          const CHUNK_SIZE = 3180;
+          const chunks: string[] = [];
+          const encoded = `base64-${base64Session}`;
+          for (let i = 0; i < encoded.length; i += CHUNK_SIZE) {
+            chunks.push(encoded.slice(i, i + CHUNK_SIZE));
+          }
+
+          // Build cookie strings
+          const cookieParts: string[] = [];
+          if (chunks.length === 1) {
+            cookieParts.push(`sb-${projectRef}-auth-token=${chunks[0]}`);
+          } else {
+            chunks.forEach((chunk, i) => {
+              cookieParts.push(`sb-${projectRef}-auth-token.${i}=${chunk}`);
+            });
+          }
+
+          // Merge with existing cookies
+          const existingCookies = forwardHeaders['cookie'] || '';
+          const authCookieString = cookieParts.join('; ');
+          forwardHeaders['cookie'] = existingCookies
+            ? `${existingCookies}; ${authCookieString}`
+            : authCookieString;
+
+          console.log(`[Electron] Injected Supabase auth cookie for project ref: ${projectRef}`);
         }
 
         const fetchOptions: RequestInit = {
@@ -669,6 +768,20 @@ function configureSession() {
 app.whenReady().then(async () => {
   console.log('[Electron] App is ready');
 
+  // ── Custom protocol: rax:// ──────────────────────────────────────────────
+  // Register as default handler so the OS routes rax:// deep links here.
+  // Must be called before app windows are created.
+  if (!app.isDefaultProtocolClient('rax')) {
+    app.setAsDefaultProtocolClient('rax');
+    console.log('[DeepLink] Registered rax:// protocol handler');
+  }
+
+  // macOS: deep links arrive via the open-url event
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleDeepLink(url);
+  });
+
   try {
     // Configure session for localhost iframe support
     configureSession();
@@ -688,13 +801,13 @@ app.whenReady().then(async () => {
     // Set up external URL opener (for auth & payment flows)
     ipcMain.handle('shell:openExternal', async (_event, url: string) => {
       try {
-        // Only allow http/https URLs for security
         const parsed = new URL(url);
-        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        // Allow http, https, and rax:// (our custom deep link protocol)
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'rax:') {
           await shell.openExternal(url);
           return true;
         }
-        console.warn('[Electron] Blocked non-http(s) openExternal:', url);
+        console.warn('[Electron] Blocked protocol in openExternal:', parsed.protocol);
         return false;
       } catch (error) {
         console.error('[Electron] Failed to open external URL:', error);
@@ -718,6 +831,21 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.error('[Electron] Failed to start app:', error);
     app.quit();
+  }
+});
+
+// Windows / Linux: deep links arrive via second-instance (the OS launches a
+// new process with the URL as argv[1]; the existing instance receives it here).
+app.on('second-instance', (_event, argv) => {
+  // The deep link URL is the last argument on Windows/Linux
+  const url = argv.find((arg) => arg.startsWith('rax://'));
+  if (url) {
+    handleDeepLink(url);
+  }
+  // Bring the existing window to the front
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
   }
 });
 
